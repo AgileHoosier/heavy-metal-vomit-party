@@ -6,7 +6,7 @@
    ========================================================= */
 let demo = null, demoHash = false;
 const DEMO_IDLE = 1200;
-try { demoHash = /^#?demo$/i.test(location.hash || ''); } catch (e) {}
+try { demoHash = (location.hash || '').replace(/^#/, '').split(/[&,]/).some(t => /^demo$/i.test(t)); } catch (e) {}
 
 function startDemo() {
   auInit(); demo = makeDemo(); startFloor = 'b1';

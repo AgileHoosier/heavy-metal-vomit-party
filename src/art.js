@@ -590,7 +590,7 @@ const HOUSE = {};
                     paint(16, 16, g => { g.rect(0, 0, 16, 16, '#9a6a3a'); g.rect(1, 1, 14, 14, '#b07a44'); g.rect(1, 1, 14, 1, '#d09858'); g.rect(6, 3, 4, 1, '#e8c048'); }, null)];
   HOUSE.couch = [paint(16, 16, g => { g.rect(0, 0, 16, 16, '#6a2a78'); g.rect(0, 0, 16, 3, '#9a4aa8'); g.rect(0, 0, 16, 1, '#c070d0'); g.rect(0, 8, 16, 1, '#4a1a58'); g.px(4, 5, '#4a1a58'); g.px(12, 5, '#4a1a58'); }, null),
                   paint(16, 16, g => { g.rect(0, 0, 16, 16, '#5a2068'); g.rect(0, 0, 16, 1, '#7a3a88'); g.rect(2, 12, 2, 4, '#3a1a10'); g.rect(12, 12, 2, 4, '#3a1a10'); }, null)];
-  HOUSE.table = paint(16, 16, g => { g.rect(0, 0, 16, 4, '#7a4420'); g.rect(0, 0, 16, 1, '#c08048'); g.rect(0, 3, 16, 1, '#4a2410'); g.rect(2, 4, 2, 12, '#5a3418'); g.rect(12, 4, 2, 12, '#5a3418'); }, null);
+  HOUSE.table = paint(16, 16, g => { g.rect(0, 0, 16, 4, '#7a4420'); g.rect(0, 0, 16, 1, '#c08048'); g.rect(0, 3, 16, 1, '#4a2410'); }, null);
 }
 // house walls (100% parallax: interior rooms)
 const KITCHEN_WALL = paint(64, 184, g => {

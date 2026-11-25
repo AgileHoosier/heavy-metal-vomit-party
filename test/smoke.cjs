@@ -32,11 +32,13 @@ async function bossRun(label, standOff) {
 
 (async () => {
   for (let i = 0; i < 30; i++) step();
+  save('title');
   step({ start:1 }); step();
   step({ start:1 }); step();                         // skip the intro
   for (let i = 0; i < 170; i++) step();
   assert.strictEqual(G.state, 'play', 'B1 should start');
   save('b1-start');
+  G.P.record = true;
   G.P.x = 2470; G.P.y = 0;
   for (let i = 0; i < 40; i++) step({ right:1 });
   await bossRun('b1', 100);
@@ -44,6 +46,7 @@ async function bossRun(label, standOff) {
   for (let i = 0; i < 170; i++) step();
   assert.strictEqual(G.state, 'play', 'B1 clear should continue into 1F');
   save('f1-start');
+  G.P.record = true;
   G.P.x = 2730; G.P.y = 0;
   for (let i = 0; i < 40; i++) step({ right:1 });
   await bossRun('f1', 90);
@@ -68,10 +71,13 @@ async function bossRun(label, standOff) {
   for (let i = 0; i < 170; i++) step();
   assert.strictEqual(G.L.id + G.state, 'rfplay', 'the attic should continue onto the roof');
   for (let i = 0; i < 600; i++) { step({ right:1, jump:i % 40 < 12 }); G.P.hearts = 3; }   // wind and weather run without errors
+  while (G.state === 'fall') step();
   G.P.x = 2450; G.P.y = 0;
   for (let i = 0; i < 40; i++) step({ right:1 });
   await bossRun('rf', 0);
+  assert.strictEqual(G.recordsFound, 3, 'collected VOMITRON records should persist across floors');
   step({ start:1 }); step();
   assert.strictEqual(G.state, 'title', 'the roof is the last floor: back to the title');
   console.log('Smoke test passed: all five floors, all five bosses, transitions and the ending. Screenshots in test/shots/.');
+  process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1,5 +1,9 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Heavy Metal Vomit Party</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
@@ -20,6 +24,7 @@ body{font-family:var(--f-body);font-size:21px;line-height:1.2;padding-left:max(1
 .floors{display:flex;gap:6px;flex-wrap:wrap}
 .floor{font-family:var(--f-pixel);font-size:8px;letter-spacing:.06em;padding:6px 7px;border:2px solid var(--plate-edge);color:var(--muted)}
 .floor.on{border-color:var(--slime);color:var(--slime);box-shadow:0 0 12px rgba(184,248,24,.25)}
+.floor.cur{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 12px rgba(60,188,252,.35)}
 .cab{background:var(--plate);border:2px solid var(--plate-edge);border-radius:20px;padding:clamp(10px,3vw,26px);display:grid;gap:14px;box-shadow:0 0 0 6px #050309,0 24px 70px rgba(248,88,152,.13)}
 .screen{position:relative;width:100%;max-width:100%;aspect-ratio:4/3;background:#000;border-radius:16px;overflow:hidden;outline:none;cursor:pointer;box-shadow:inset 0 0 0 3px #000,0 0 28px rgba(60,188,252,.10)}
 .screen:focus-visible{box-shadow:inset 0 0 0 3px #000,0 0 0 3px var(--cyan)}
@@ -55,21 +60,23 @@ kbd{font-family:var(--f-pixel);font-size:8px;color:var(--ink);background:#0d0a12
 .notes ul{margin:0;padding-left:20px;color:var(--muted);display:grid;gap:4px}
 .notes li{max-width:62ch}
 .notes b{color:var(--ink);font-weight:400}
-@media (prefers-reduced-motion:reduce){.floor.on{box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.floor.on,.floor.cur{box-shadow:none}}
 </style>
+</head>
+<body>
 
 <div class="wrap">
   <div class="top">
     <div class="eyebrow">16-bit · All 5 floors</div>
-    <div class="floors" aria-label="Floor progress">
-      <span class="floor on">B1 BASEMENT</span><span class="floor on">1F PARTY</span><span class="floor on">2F BEDROOMS</span><span class="floor on">3F ATTIC</span><span class="floor on">ROOF</span>
+    <div class="floors" id="floors" aria-label="Floor progress">
+      <span class="floor on" data-floor="b1">B1 BASEMENT</span><span class="floor on" data-floor="f1">1F PARTY</span><span class="floor on" data-floor="f2">2F BEDROOMS</span><span class="floor on" data-floor="f3">3F ATTIC</span><span class="floor on" data-floor="rf">ROOF</span>
     </div>
   </div>
   <div class="cab">
     <div class="screen crt" id="screen" tabindex="0" aria-label="Game screen. Press Enter to start.">
       <canvas id="game" width="320" height="240"></canvas>
     </div>
-    <div class="pad" id="pad" aria-hidden="true">
+    <div class="pad" id="pad" role="group" aria-label="On-screen controller">
       <div class="dpad"><div class="pb up" data-k="up">▲</div><div class="pb left" data-k="left">◀</div><div class="pb right" data-k="right">▶</div></div>
       <div class="mid"><div class="pb" data-k="start">START</div></div>
       <div class="ab"><div class="pb x" data-k="snot">X<small>SNOT</small></div><div class="pb y" data-k="fart">Y<small>FART</small></div><div class="pb a" data-k="jump">A<small>JUMP</small></div><div class="pb b" data-k="fire">B<small>PUKE</small></div></div>
@@ -128,3 +135,5 @@ kbd{font-family:var(--f-pixel);font-size:8px;color:var(--ink);background:#0d0a12
 /*__SCRIPT__*/
 })();
 </script>
+</body>
+</html>

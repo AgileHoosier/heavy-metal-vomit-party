@@ -1,7 +1,7 @@
 // Remix checks: slot rules for every variant, regression checks for the playability fixes,
 // and the demo autopilot playing every floor across many seeds (hits, falls, stalls).
 const assert = require('assert');
-const { G, step } = require('./headless.cjs');
+const { G, step, game } = require('./headless.cjs');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const FLOORS = (process.argv[2] || 'b1,f1,f2,f3,rf').split(',');
 const SEEDS = +process.argv[3] || 12;
@@ -83,7 +83,46 @@ function regressions() {
   for (let i = 0; i < 10; i++) step(); G.enemies.length = 0;
   for (let i = 0; i < 60; i++) step(i < 2 ? { fire:1 } : {});
   assert.ok(G.gag.done, 'a straight puke from the counter hits the phone');
-  console.log('Regression checks hold: roof platforms reachable with plain jumps, helicopter clear of the top platform, enemies purged on every boss death, phone hittable.');
+  // 2F toilet flushes from straight ground-level snot AND puke (not eaten by solid bowl tile)
+  for (const act of ['snot', 'fire']) {
+    G.goto('f2', { seed:1 }); G.enemies.length = 0; G.P.x = 112 * 16; G.P.y = 176; G.P.face = 1; G.cam = 112 * 16 - 120;
+    for (let i = 0; i < 5; i++) step(); G.enemies.length = 0;
+    for (let i = 0; i < 40; i++) step(i === 0 ? { [act]:1 } : {});
+    assert.ok(G.toys[0].flush > 0, `2F toilet should flush from ground-level ${act}`);
+  }
+  // fart clouds block Mom's frisbees and Backmasker's rolling discs
+  G.goto('f1', { seed:1 }); G.enemies.length = 0;
+  G.clouds.push({ x:160, y:190, r:20, max:20, life:60, hit:new Set() });
+  G.frisbees.push({ x:160, y:190, vx:0, dir:1, t:0 });
+  G.discs.push({ x:160, y:190, vx:0, vy:0, r:0 });
+  step();
+  assert.strictEqual(G.frisbees.length, 0, 'fart cloud should block Mom frisbees');
+  assert.strictEqual(G.discs.length, 0, 'fart cloud should block Backmasker discs');
+  // checkpoints persist on Game Over continue (including collected record)
+  G.goto('b1', { seed:1 }); G.enemies.length = 0; G.P.record = true;
+  G.P.x = 96 * 16 + 8; G.P.y = 176; step();
+  assert.strictEqual(G.cpIndex, 2, 'passing lava lamp should activate checkpoint 2');
+  G.P.hearts = 1; G.P.y = 300; step();
+  for (let i = 0; i < 160; i++) step();
+  assert.strictEqual(G.state, 'scene', 'losing all hearts should show Game Over scene');
+  step({ jump:1 }); step(); step({ jump:1 }); step();
+  assert.strictEqual(G.state, 'floorcard', 'Game Over continue should return to floorcard');
+  assert.strictEqual(G.cpIndex, 2, 'continue should preserve checkpoint index');
+  assert.ok(Math.abs(G.P.x - (96 * 16 + 14)) < 2, 'continue should respawn at checkpoint lava lamp');
+  assert.strictEqual(G.P.record, true, 'continue should preserve record collected before checkpoint');
+  // pause menu: down x2 + start returns to title, and render() produces non-blank frames with bounded glyph cache
+  G.goto('b1', { seed:1 }); G.render();
+  const px = game.getContext('2d').getImageData(0, 0, 320, 240).data;
+  assert.ok(px.some((v, i) => i % 4 !== 3 && v > 0), 'G.render() should draw non-blank pixels');
+  step({ start:1 }); step();
+  assert.strictEqual(G.state, 'pause', 'start should pause play'); G.render();
+  step({ down:1 }); step(); step({ down:1 }); step();
+  assert.strictEqual(G.pauseIdx, 2, 'down twice in pause should highlight TITLE SCREEN');
+  step({ start:1 }); step();
+  assert.strictEqual(G.state, 'title', 'confirming TITLE SCREEN from pause should return to title');
+  G.render();
+  assert.ok(G.tcacheSize < 512, `per-glyph text cache should stay small (got ${G.tcacheSize})`);
+  console.log('Regression checks hold: roof platforms reachable, helicopter clear, enemies purged, phone & toilet hittable, clouds block discs/frisbees, checkpoints & pause menu work, render non-blank.');
 }
 
 (async () => {

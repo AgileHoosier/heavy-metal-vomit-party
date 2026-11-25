@@ -1,7 +1,9 @@
 /* =========================================================
    AUDIO: distorted guitar, bass, lead, church organ, drums
    ========================================================= */
-const AU = { ctx:null, on:true, song:null, step:0, next:0, pending:null, onEnd:null };
+const AU = { ctx:null, on:true, paused:false, song:null, step:0, next:0, pending:null, onEnd:null };
+function auSuspend() { AU.paused = true; if (AU.ctx && AU.ctx.state === 'running') AU.ctx.suspend().catch(() => {}); }
+function auResume() { AU.paused = false; if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume().catch(() => {}); }
 function auInit() {
   if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -253,7 +255,7 @@ const SONGS = {
 for (const k in SONGS) { const s = SONGS[k]; s.len = Math.max(...Object.values(s.ch).map(c => c.steps.length)); }
 
 function sched() {
-  if (!AU.ctx || !AU.song) return;
+  if (!AU.ctx || !AU.song || AU.paused) return;
   const s = AU.song, sd = 60 / s.bpm / 4;
   if (AU.next < AU.ctx.currentTime - 0.2) AU.next = AU.ctx.currentTime + 0.02;
   while (AU.song === s && AU.next < AU.ctx.currentTime + 0.12) {

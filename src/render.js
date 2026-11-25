@@ -245,13 +245,15 @@ function drawRoofSky(cx) {
     for (let k = 0; k < 2; k++) { const wx = x + 6 + k * (h.w - 16), lit = ((frame >> 4) + h.x + k) % 13 > 1; rect(wx, top + 8, 8, 7, lit ? '#3a5cd0' : '#5a7cf0'); if (lit) light(wx + 4, top + 11, 12, '#4060ff', 0.2); }
   }
   // the neighbors came out to watch, with signs
+  ctx.globalAlpha = 0.72;
   for (let i = 0; i < 6; i++) {
     const nx = ((i * 260 + 120 - cx * 0.4) % 1560 + 1560) % 1560 - 100; if (nx < -60 || nx > W + 20) continue;
     const ny = GROUND - 44, b = ((frame >> 4) + i) & 1;
-    rect(nx - 6, ny + 8, 26, 2, '#7a6a90'); rect(nx - 4, ny + 10, 2, 6, '#7a6a90'); rect(nx + 16, ny + 10, 2, 6, '#7a6a90'); rect(nx - 6, ny + 2, 2, 7, '#7a6a90');
-    disc(nx + 7, ny - 2, 4, '#5a4a6e'); rect(nx + 3, ny + 2, 8, 8, '#5a4a6e'); rect(nx + 10, ny - 16 - b, 1, 14, '#5a5468');
-    const sign = seedPick(SIGNS, i), sw = sign.length * 8 + 4; rect(nx + 10 - sw / 2, ny - 28 - b, sw, 11, '#f4f0e0'); text(sign, nx + 10, ny - 26 - b, '#3a1a2a', { align:'center' });
+    rect(nx - 6, ny + 8, 26, 2, '#6a5a80'); rect(nx - 4, ny + 10, 2, 6, '#6a5a80'); rect(nx + 16, ny + 10, 2, 6, '#6a5a80'); rect(nx - 6, ny + 2, 2, 7, '#6a5a80');
+    disc(nx + 7, ny - 2, 4, '#4a3a5e'); rect(nx + 3, ny + 2, 8, 8, '#4a3a5e'); rect(nx + 10, ny - 16 - b, 1, 14, '#5a5468');
+    const sign = seedPick(SIGNS, i), sw = sign.length * 8 + 4; rect(nx + 10 - sw / 2, ny - 28 - b, sw, 11, '#bfb8ac'); text(sign, nx + 10, ny - 26 - b, '#3a1a2a', { align:'center' });
   }
+  ctx.globalAlpha = 1;
   // a news van's searchlight sweeping the sky
   const bx = ((900 - cx * 0.3) % 1800 + 1800) % 1800 - 300, ang = Math.sin(frame * 0.012) * 0.5;
   if (bx > -120 && bx < W + 120) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.08; ctx.fillStyle = '#fff0c0'; ctx.beginPath(); ctx.moveTo(bx, GROUND - 26); ctx.lineTo(bx + Math.sin(ang) * 300 - 30, HUD); ctx.lineTo(bx + Math.sin(ang) * 300 + 30, HUD); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
@@ -332,11 +334,11 @@ const PROPS_B1 = [
 const PROPS_F1 = [
   { t:'basedoor', x:2 }, { t:'fan', x:620 }, { t:'mirrorball', x:1500 }, { t:'sink', x:390 }, { t:'stove', x:440 }, { t:'chairs', x:236 }, { t:'archway', x:924 },
   { t:'fireplace', x:1596 }, { t:'floorlamp', x:1010 }, { t:'floorlamp', x:1760 }, { t:'plant', x:1262 }, { t:'archway', x:2230 },
-  { t:'floorlamp', x:2380 }, { t:'plant', x:2700 }, { t:'stairs', x:2996 },
+  { t:'floorlamp', x:2380 }, { t:'plant', x:2700 },
 ];
 const PROPS_F2 = [
   { t:'basedoor', x:2, label:'1F' }, { t:'nightlight', x:150 }, { t:'nightlight', x:690 }, { t:'bunk', x:896, when:[1, 0] }, { t:'teddy', x:1150 }, { t:'nightlight', x:1270 },
-  { t:'tank', x:1824 }, { t:'towels', x:1960 }, { t:'lavalamp', x:2240 }, { t:'blacklight', x:2420 }, { t:'lavalamp', x:2560 }, { t:'bgamps', x:2600 },
+  { t:'tank', x:1824 }, { t:'towels', x:1960 }, { t:'lavalamp', x:2152 }, { t:'blacklight', x:2420 }, { t:'lavalamp', x:2560 }, { t:'bgamps', x:2600 },
   { t:'nightstand', x:2846 }, { t:'nightstand', x:3010 },
 ];
 const PROPS_F3 = [
@@ -543,9 +545,6 @@ function drawProps(cx) {
         rect(x, GROUND - 14, 14, 14, '#c86a30'); rect(x, GROUND - 14, 14, 2, '#e88a50');
         for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.4; ctx.strokeStyle = '#3a8a30'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 7, GROUND - 14); ctx.lineTo(x + 7 + Math.cos(a) * 18, GROUND - 14 + Math.sin(a) * 22); ctx.stroke(); }
         break;
-      case 'stairs':
-        if (boss.state === 'gone') break;
-        break;
       case 'spot':
         if (boss.state !== 'wait') { light(x, GROUND - 40, 80, '#ff4040', 0.12); light(x, boss.y + 10, 44, null); }
         break;
@@ -562,7 +561,11 @@ function drawTiles(cx) {
     if (L.theme === 'house') {
       if (t === 1) { const z = HOUSE[FLOOR_ZONE(tx)]; ctx.drawImage(below === 1 ? z.fill : z.top, x, y); }
       else if (t === 2) ctx.drawImage(HOUSE.counter[below === 2 ? 1 : 0], x, y);
-      else if (t === 3) ctx.drawImage(HOUSE.table, x, y);
+      else if (t === 3) {
+        ctx.drawImage(HOUSE.table, x, y);
+        if (tileT(tx - 1, ty) !== 3) rect(x + 2, y + 4, 2, 12, '#5a3418');
+        if (tileT(tx + 1, ty) !== 3) rect(x + 12, y + 4, 2, 12, '#5a3418');
+      }
       else if (t === 4) ctx.drawImage(HOUSE.couch[below === 4 ? 1 : 0], x, y);
       else if (t === 7) {
         const hy = Math.round(1 + Math.sin(frame * 0.12 + tx));
@@ -1092,7 +1095,7 @@ function drawForeground(cx) {
   const fx = cx * 1.35;
   const off = fx % 640;
   for (let x = -off - 60; x < W + 60; x += 640) {
-    const px0 = Math.round(x + 200);
+    const px0 = Math.round(x + 360);
     rect(px0, HUD, 11, H - HUD, '#0a0610'); rect(px0 + 9, HUD, 2, H - HUD, '#1e1424'); rect(px0 - 4, HUD, 19, 8, '#0a0610');
     ctx.strokeStyle = '#0a0610'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px0 + 16, HUD + 30); ctx.quadraticCurveTo(px0 + 70, HUD + 80, px0 + 130, HUD + 34); ctx.stroke();
   }
@@ -1107,8 +1110,17 @@ function drawHUD() {
   bands(0, 0, W, HUD, ['#2e1838', '#26142e', '#1e1026', '#180c1e']);
   rect(0, HUD - 1, W, 1, '#6a3a80'); rect(0, HUD - 2, W, 1, '#0a0410');
   for (let i = 0; i < 3; i++) ctx.drawImage(i < P.hearts ? HEART : HEART_E, 6 + i * 13, 3);
-  const punch = P.punch > 0;
-  text(punch ? 'PUNCH' : P.turbo > 0 ? 'TURBO' : 'BELLY', 6, 15, punch ? '#ff88cc' : P.turbo > 0 ? '#60e8ff' : '#c8c4d4');
+  const punch = P.punch > 0, turbo = P.turbo > 0;
+  text(punch ? 'PUNCH' : turbo ? 'TURBO' : 'BELLY', 6, 15, punch ? '#ff88cc' : turbo ? '#60e8ff' : '#c8c4d4');
+  if (punch) {
+    rect(48, 5, 34, 6, '#0a0410'); rect(48, 5, 34, 1, '#6a3a80');
+    rect(49, 6, Math.max(1, Math.round(P.punch / 600 * 32)), 4, '#ff60c0');
+  }
+  if (turbo) {
+    const tx = punch ? 86 : 48, tw = punch ? 36 : 74;
+    rect(tx, 5, tw, 6, '#0a0410'); rect(tx, 5, tw, 1, '#6a3a80');
+    rect(tx + 1, 6, Math.max(1, Math.round(P.turbo / 600 * (tw - 2))), 4, '#60e8ff');
+  }
   rect(48, 14, 74, 8, '#0a0410'); rect(48, 14, 74, 1, '#6a3a80');
   const fw = Math.round(P.belly / 100 * 72), low = P.belly < 15 && (frame >> 3) & 1;
   const cols = punch ? ['#ffb0e0', '#ff60c0', '#c83090'] : low ? ['#ff8080', '#e02838', '#a01020'] : ['#d8ff70', '#8ad020', '#4a8a10'];
@@ -1117,7 +1129,8 @@ function drawHUD() {
   ctx.globalAlpha = P.record ? 1 : 0.3; ctx.drawImage(RECORD, 216, 5); ctx.globalAlpha = 1;
   text('FLOOR', 270, 4, '#80c8ff'); text(L.label, 286, 14, '#f4f0ff');
   if (boss.state !== 'wait' && boss.state !== 'gone') {
-    const n = boss.state === 'intro' ? Math.min(BOSS_HP, Math.floor(boss.t / 5)) : Math.max(0, boss.hp);
+    const introLen = boss.kind === 'heli' ? 140 : 120;
+    const n = boss.state === 'intro' ? Math.min(BOSS_HP, Math.floor((boss.t / introLen) * BOSS_HP)) : Math.max(0, boss.hp);
     const bx0 = 302, by0 = 36, bh = BOSS_HP * 3 + 4;
     rect(bx0, by0, 10, bh, '#0a0410'); rect(bx0, by0, 10, 1, '#ffffff'); rect(bx0, by0 + bh - 1, 10, 1, '#ffffff'); rect(bx0, by0, 1, bh, '#ffffff'); rect(bx0 + 9, by0, 1, bh, '#ffffff');
     for (let i = 0; i < BOSS_HP; i++) { const y = by0 + bh - 4 - i * 3; rect(bx0 + 2, y, 6, 2, i < n ? '#ffc030' : '#3a2010'); if (i < n) rect(bx0 + 2, y, 6, 1, '#fff0a0'); }
@@ -1158,7 +1171,7 @@ function drawPlayScene() {
   drawLighting(flashT > 0 ? 0.08 : inDark ? 0.86 : { house:0.34, upstairs:0.44, attic:0.62, roof:0.46 }[L.theme] || 0.6);
   if (inDark && (frame >> 5) & 1) text('LIGHTS OUT', 160, HUD + 6, '#a8a4b8', { align:'center', shadow:'#000' });
   if (L.theme === 'roof') drawRain();
-  if (L.theme === 'basement') drawForeground(cx);
+  if (L.theme === 'basement' && !camLock) drawForeground(cx);
   ctx.restore();
   drawHUD();
   if (demo && (frame >> 5) & 1) text('DEMO PLAY \u00B7 PRESS ANY BUTTON', 160, H - 12, '#c8ff3c', { align:'center', shadow:'#000' });
@@ -1449,6 +1462,7 @@ function drawTitle() {
   for (const d of DRIPS) { d.len += d.sp; if (d.len > 18) d.len = 0; rect(d.x, 52, 2, Math.floor(d.len), '#58a010'); if (d.len > 2) rect(d.x - 1, 52 + Math.floor(d.len), 4, 3, '#a8e030'); }
   if ((frame >> 5) & 1 || frame < 30) text('PRESS START', 160, 222, '#ffffff', { align:'center', shadow:'#000' });
   text('HI ' + pad6(hiscore), 6, 232, '#6a6478');
+  rect(64, 204, 192, 13, '#09060f'); rect(64, 204, 192, 1, '#3a2850'); rect(64, 216, 192, 1, '#3a2850');
   text('\u25C4 START: FLOOR ' + LEVELS[startFloor].label + ' \u25BA', 160, 207, ({ b1:'#a8a4b8', f1:'#80c8ff', f2:'#ff88cc', f3:'#ffd850', rf:'#c8ff3c' })[startFloor], { align:'center', shadow:'#000' });
   text('©198X BARFTRONICS', 314, 232, '#58a010', { align:'right' });
 }
@@ -1462,9 +1476,15 @@ function drawFloorCard() {
   for (let i = 0; i < 3; i++) ctx.drawImage(HEART, 140 + i * 14, 192);
 }
 function drawPause() {
-  rect(70, 70, 180, 108, '#0a0410'); rect(70, 70, 180, 1, '#ffffff'); rect(70, 177, 180, 1, '#ffffff'); rect(70, 70, 1, 108, '#ffffff'); rect(249, 70, 1, 108, '#ffffff');
-  text('PAUSE', 160, 80, '#ffffff', { align:'center' });
-  [['A', 'Z', 'JUMP'], ['B', 'X', 'PUKE'], ['\u2191B', '\u2191X', 'LOB'], ['X', 'C', 'SNOT ROCKET'], ['Y', 'V', 'FART']].forEach(([b, k, v], i) => { text(b, 86, 98 + i * 14, '#ff88cc'); text(k, 108, 98 + i * 14, '#c8ff3c'); text(v, 134, 98 + i * 14, '#c8c4d4'); });
+  rect(64, 42, 192, 158, '#0a0410'); rect(64, 42, 192, 1, '#ffffff'); rect(64, 199, 192, 1, '#ffffff'); rect(64, 42, 1, 158, '#ffffff'); rect(255, 42, 1, 158, '#ffffff');
+  text('PAUSE', 160, 50, '#ffffff', { align:'center' });
+  ['RESUME', 'RESTART FLOOR', 'TITLE SCREEN'].forEach((lbl, i) => {
+    const sel = i === pauseIdx;
+    if (sel) text('\u25BA', 84, 68 + i * 13, '#c8ff3c');
+    text(lbl, 98, 68 + i * 13, sel ? '#c8ff3c' : '#9b90ae');
+  });
+  rect(76, 110, 168, 1, '#3a2850');
+  [['A', 'Z', 'JUMP'], ['B', 'X', 'PUKE'], ['\u2191B', '\u2191X', 'LOB'], ['X', 'C', 'SNOT ROCKET'], ['Y', 'V', 'FART']].forEach(([b, k, v], i) => { text(b, 80, 118 + i * 14, '#ff88cc'); text(k, 102, 118 + i * 14, '#c8ff3c'); text(v, 128, 118 + i * 14, '#c8c4d4'); });
 }
 function drawTally() {
   rect(0, 0, W, H, '#06020a');
@@ -1481,7 +1501,7 @@ function drawTally() {
     } else {
       text('THE END', 160, 164, '#c8ff3c', { align:'center', bands:SLIME });
       text('THANKS FOR PLAYING', 160, 182, '#80c8ff', { align:'center' });
-      text('RECORDS FOUND: ' + (P.recordsFound || 0) + ' OF 5', 160, 196, '#ffd850', { align:'center' });
+      text('RECORDS FOUND: ' + recordsFound + ' OF 5', 160, 196, '#ffd850', { align:'center' });
     }
     if ((frame >> 4) & 1) text('PRESS START', 160, 222, '#ffffff', { align:'center' });
   }
@@ -1512,13 +1532,17 @@ function loop(ts) {
   let n = 0; while (acc >= STEP && n < 4) { update(); acc -= STEP; n++; }
   render(); requestAnimationFrame(loop);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') state = 'pause'; });
-function boot(data) {
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (state === 'play') { state = 'pause'; pauseIdx = 0; }
+    auSuspend();
+  } else if (state !== 'pause') {
+    auResume();
+  }
+});
+function boot() {
   if (running) return; running = true;
-  if (data && data.hiscore > hiscore) hiscore = data.hiscore;
-  setSound(AU.on); resetLevel(); requestAnimationFrame(loop);
+  setSound(AU.on); resetLevel(false); syncFloorBadges(); requestAnimationFrame(loop);
 }
-try { window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({ hiscore })); } catch (e) {}
-const hot = window.claude && window.claude.hot;
-if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
-window.__HMVP = { tile:tileT, get demo() { return !!demo; }, startDemo, get tvs() { return tvs; }, get camLock() { return camLock; }, get doorOpen() { return doorOpen; }, get discs() { return discs; }, get notes() { return notes; }, update, render, kbd, goto(id, o = {}) { forcedPick = o.pick || null; if (o.seed !== undefined) { const f = forcedSeed; forcedSeed = o.seed; newSeed(); forcedSeed = f; } else newSeed(); loadLevel(id); forcedPick = null; startRun(); state = 'play'; stateT = 0; playSong(L.song); }, makeDemo, setDemo(on) { demo = on ? makeDemo() : null; }, damageBoss, get toys() { return toys; }, get blobs() { return blobs; }, get puddles() { return puddles; }, get hitStop() { return hitStop; }, get L() { return L; }, get pickups() { return pickups; }, get gag() { return gag; }, get state() { return state; }, set state(v) { state = v; }, get P() { return P; }, get boss() { return boss; }, get enemies() { return enemies; }, get dazed() { return dazed; }, get score() { return score; }, get cam() { return cam; }, set cam(v) { cam = v; } };
+boot();
+window.__HMVP = { tile:tileT, get demo() { return !!demo; }, startDemo, get tvs() { return tvs; }, get camLock() { return camLock; }, get doorOpen() { return doorOpen; }, get discs() { return discs; }, get frisbees() { return frisbees; }, get notes() { return notes; }, get clouds() { return clouds; }, get recordsFound() { return recordsFound; }, get cpIndex() { return cpIndex; }, get pauseIdx() { return pauseIdx; }, get tcacheSize() { return tcache.size; }, update, render, kbd, goto(id, o = {}) { forcedPick = o.pick || null; if (o.seed !== undefined) { const f = forcedSeed; forcedSeed = o.seed; newSeed(); forcedSeed = f; } else newSeed(); loadLevel(id); forcedPick = null; startRun(); state = 'play'; stateT = 0; syncFloorBadges(); playSong(L.song); }, makeDemo, setDemo(on) { demo = on ? makeDemo() : null; }, damageBoss, get toys() { return toys; }, get blobs() { return blobs; }, get puddles() { return puddles; }, get hitStop() { return hitStop; }, get L() { return L; }, get pickups() { return pickups; }, get gag() { return gag; }, get state() { return state; }, set state(v) { state = v; }, get P() { return P; }, get boss() { return boss; }, get enemies() { return enemies; }, get dazed() { return dazed; }, get score() { return score; }, get cam() { return cam; }, set cam(v) { cam = v; } };
