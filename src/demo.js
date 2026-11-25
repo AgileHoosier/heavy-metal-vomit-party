@@ -14,8 +14,8 @@ function startDemo() {
   runScenes(INTRO, () => toFloorCard()); playSong('title');
 }
 function stopDemo() {
-  demo = null; stopSong(); loadLevel('b1'); resetLevel();
-  state = 'title'; stateT = 0;
+  demo = null; stopSong(); auResume(); loadLevel('b1'); resetLevel();
+  state = 'title'; stateT = 0; syncFloorBadges();
 }
 
 function makeDemo() {

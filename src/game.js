@@ -458,7 +458,7 @@ let hiscore = 0;
 try { hiscore = +localStorage.getItem('hmvp_hi') || 0; } catch (e) {}
 try { if (localStorage.getItem('hmvp_sound') === '0') AU.on = false; } catch (e) {}
 let score = 0, shake = 0, cam = 0, camLock = false, doorOpen = false, cpIndex = 0;
-let recordsFound = 0, cpRecord = false, cpScore = 0, pauseIdx = 0, thunderT = 0;
+let recordsFound = 0, cpRecord = false, cpScore = 0, cpTvsOff = [], cpGag = false, pauseIdx = 0, thunderT = 0;
 let frisbees = [], carts = [], yells = [], startFloor = 'b1', floorScore = 0;
 try {
   for (const tok of (location.hash || '').replace(/^#/, '').split(/[&,]/)) {
@@ -503,7 +503,8 @@ function resetLevel(fromCp = false) {
     return { type, x:px0 - 7 + 8, y:groundYAt(px0 + 8, h) - 3, w, h, taken:keepRec && type === 'record' };
   });
   lamps = CHECKS.map((c, i) => ({ x:c * T, on:i <= keepCp }));
-  tvs = TV_COLS.map(c => { const x = c * T; return { x, y:groundYAt(x + 16, 28), w:32, h:28, hp:5, on:true, flash:0 }; });
+  // a continue keeps what was already done before the checkpoint (broken TVs, the gag), so its points can't be farmed again
+  tvs = TV_COLS.map((c, i) => { const x = c * T, off = fromCp && cpTvsOff[i]; return { x, y:groundYAt(x + 16, 28), w:32, h:28, hp:off ? 0 : 5, on:!off, flash:0 }; });
   if (L.gag.kind === 'record') gag = { kind:'record', x:L.gag.col * T + 2, y:GROUND - 30, w:26, h:30, done:false, t:0 };
   else { const gx = L.gag.col * T, gw = { board:26, dice:24, cat:20 }[L.gag.kind] || 22, gh = { board:20, dice:20, cat:24, phone:24 }[L.gag.kind] || 18; gag = { kind:L.gag.kind, x:gx, y:groundYAt(gx + gw / 2, gh), w:gw, h:gh, done:false, t:0 }; }
   if (L.boss === 'drummer') boss = { kind:'drummer', x:BOSS_CX - 20, y:144, w:40, h:34, hp:BOSS_HP, state:'wait', t:0, flash:0, arms:0, phase:1, qi:0, crashFlash:0 };
@@ -512,7 +513,8 @@ function resetLevel(fromCp = false) {
   else if (L.boss === 'pastor') boss = { kind:'pastor', x:BOSS_CX - 30, y:GROUND - 80, w:60, h:80, hp:BOSS_HP, state:'wait', t:0, flash:0, phase:1, qi:0, face:-1, pose:'idle', vx:0, vy:0, air:false };
   else boss = { kind:'mom', x:BOSS_CX - 30, y:GROUND - 78, w:60, h:80, hp:BOSS_HP, state:'wait', t:0, flash:0, phase:1, qi:0, face:-1, pose:'idle', anim:0 };
   camLock = false; doorOpen = false; cpIndex = keepCp;
-  if (!fromCp) { cpRecord = false; cpScore = floorScore; }
+  if (fromCp && cpGag) gag.done = true;
+  if (!fromCp) { cpRecord = false; cpScore = floorScore; cpTvsOff = []; cpGag = false; }
   P = newPlayer(startX);
   P.y = groundYAt(startX + 6, P.h);
   if (keepRec) P.record = true;
@@ -661,7 +663,7 @@ function updatePlay() {
   lamps.forEach((l, i) => {
     if (!l.on && P.x > l.x) {
       l.on = true;
-      if (i > cpIndex) { cpIndex = i; cpRecord = P.record; cpScore = score; }
+      if (i > cpIndex) { cpIndex = i; cpRecord = P.record; cpScore = score; cpTvsOff = tvs.map(t => !t.on); cpGag = gag.done; }
       sfx('check'); popText('CHECKPOINT', l.x + 6, GROUND - 40, '#ff88cc');
     }
   });
@@ -970,6 +972,7 @@ function hitToy(proj) {
 function updateBlobs() {
   for (const b of blobs) {
     b.vy += 0.12; b.x += b.vx; b.y += b.vy; b.life--;
+    if (b.dead) continue;
     if (hitToy(b)) { b.dead = true; continue; }
     const cx = b.x + 4, by = b.y + 8;
     const tx = Math.floor(cx / T), ty = Math.floor(by / T), t = tileT(tx, ty);
@@ -1042,6 +1045,7 @@ function updateClouds() {
 function updateSnots() {
   for (const s of snots) {
     s.x += s.vx; s.life--;
+    if (s.dead) continue;
     if (hitToy(s)) { s.dead = true; continue; }
     if (frame % 2 === 0) parts.push({ x:s.x + (s.face > 0 ? 0 : 10), y:s.y + 2, vx:-s.face * 0.3, vy:0.2, life:10, c:'#6aa818', g:0 });
     const t = tileT(Math.floor((s.x + 5) / T), Math.floor((s.y + 2) / T));

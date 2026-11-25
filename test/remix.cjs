@@ -99,7 +99,7 @@ function regressions() {
   assert.strictEqual(G.frisbees.length, 0, 'fart cloud should block Mom frisbees');
   assert.strictEqual(G.discs.length, 0, 'fart cloud should block Backmasker discs');
   // checkpoints persist on Game Over continue (including collected record)
-  G.goto('b1', { seed:1 }); G.enemies.length = 0; G.P.record = true;
+  G.goto('b1', { seed:1 }); G.enemies.length = 0; G.P.record = true; G.tvs[0].on = false; G.tvs[0].hp = 0; G.gag.done = true;
   G.P.x = 96 * 16 + 8; G.P.y = 176; step();
   assert.strictEqual(G.cpIndex, 2, 'passing lava lamp should activate checkpoint 2');
   G.P.hearts = 1; G.P.y = 300; step();
@@ -110,6 +110,9 @@ function regressions() {
   assert.strictEqual(G.cpIndex, 2, 'continue should preserve checkpoint index');
   assert.ok(Math.abs(G.P.x - (96 * 16 + 14)) < 2, 'continue should respawn at checkpoint lava lamp');
   assert.strictEqual(G.P.record, true, 'continue should preserve record collected before checkpoint');
+  assert.strictEqual(G.tvs[0].on, false, 'continue should keep TVs broken before the checkpoint (no re-farming)');
+  assert.strictEqual(G.tvs[1].on, true, 'TVs left alone stay on after continue');
+  assert.strictEqual(G.gag.done, true, 'continue should keep a gag finished before the checkpoint');
   // pause menu: down x2 + start returns to title, and render() produces non-blank frames with bounded glyph cache
   G.goto('b1', { seed:1 }); G.render();
   const px = game.getContext('2d').getImageData(0, 0, 320, 240).data;
