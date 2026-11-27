@@ -126,10 +126,9 @@ document.querySelectorAll('#pad .pb').forEach(el => {
 });
 let screenTouch = null;
 screenEl.addEventListener('pointerdown', e => {
-  const hadAudio = !!AU.ctx;
   screenEl.focus(); auInit();
   if (state === 'title') {
-    if (hadAudio || e.pointerType === 'touch') { touch.start = 1; screenTouch = 'start'; }
+    touch.start = 1; screenTouch = 'start';
   } else if (state === 'scene') {
     touch.jump = 1; screenTouch = 'jump';
   }
@@ -458,7 +457,7 @@ let hiscore = 0;
 try { hiscore = +localStorage.getItem('hmvp_hi') || 0; } catch (e) {}
 try { if (localStorage.getItem('hmvp_sound') === '0') AU.on = false; } catch (e) {}
 let score = 0, shake = 0, cam = 0, camLock = false, doorOpen = false, cpIndex = 0;
-let recordsFound = 0, cpRecord = false, cpScore = 0, cpTvsOff = [], cpGag = false, pauseIdx = 0, thunderT = 0;
+let lastBossStop = -99, recordsFound = 0, cpRecord = false, cpScore = 0, cpTvsOff = [], cpGag = false, pauseIdx = 0, thunderT = 0;
 let frisbees = [], carts = [], yells = [], startFloor = 'b1', floorScore = 0;
 try {
   for (const tok of (location.hash || '').replace(/^#/, '').split(/[&,]/)) {
@@ -580,7 +579,7 @@ function update() {
       if (stateT > 160 || (stateT > 30 && (pressed.start || pressed.jump))) { state = 'play'; stateT = 0; syncFloorBadges(); playSong(L.song); }
       break;
     case 'play':
-      if (pressed.start) { state = 'pause'; pauseIdx = 0; sfx('pause'); auSuspend(); break; }
+      if (pressed.start) { state = 'pause'; pauseIdx = 0; sfx('pause'); auHold(); break; }
       updatePlay(); break;
     case 'pause':
       if (pressed.up || pressed.down) { pauseIdx = (pauseIdx + (pressed.down ? 1 : 2)) % 3; sfx('select'); }
@@ -610,7 +609,7 @@ function update() {
       break;
   }
 }
-function toFloorCard() { state = 'floorcard'; stateT = 0; stopSong(); }
+function toFloorCard() { state = 'floorcard'; stateT = 0; stopSong(); syncFloorBadges(); }
 function respawn() {
   // back on the last safe ground you stood on (easier than the checkpoint), else the checkpoint
   if (P.safeX !== undefined) { P.x = P.safeX; P.y = P.safeY; }
@@ -634,7 +633,7 @@ function updateWeather() {
     if (smite.e.gone) smite = null;
     else if (--smite.t <= 0) {
       const e = smite.e; flashT = 10; shake = 6; sfx('thunder'); beams.push({ x0:e.x + e.w / 2 + 8, y0:HUD, x1:e.x + e.w / 2, y1:e.y + 4, life:18 });
-      popText('SMITTEN!', e.x + e.w / 2, e.y - 16, '#fff0a0', 70); killEnemy(e); smite = null;
+      popText('SMITTEN!', e.x + e.w / 2, e.y - 16, '#fff0a0', 70); killEnemy(e, true); smite = null;
     }
   }
   if (flashT > 0) flashT--;
@@ -758,12 +757,12 @@ function makeEnemy(type, x, o) {
   return base;
 }
 const COMBO_NAMES = ['', '', 'DOUBLE BARF!', 'TRIPLE CHUNDER!', 'MEGA HURL!', 'ULTRA SPEW!'];
-function killEnemy(e) {
+function killEnemy(e, byStorm = false) {
   e.gone = true;
   const cx = e.x + e.w / 2;
-  // purges within two seconds chain into a combo
-  combo = comboT > 0 ? combo + 1 : 1; comboT = 120; hitStop = Math.max(hitStop, 3);
-  if (combo >= 2) { popText(COMBO_NAMES[Math.min(combo, 5)] + (combo > 5 ? ' x' + combo : ''), P.x + 6, P.y - 26, '#ffd850', 70); addScore(combo * 100); sfx('power'); }
+  // purges within two seconds chain into a combo (the storm's kills aren't yours)
+  if (!byStorm) { combo = comboT > 0 ? combo + 1 : 1; comboT = 120; hitStop = Math.max(hitStop, 3); }
+  if (!byStorm && combo >= 2) { popText(COMBO_NAMES[Math.min(combo, 5)] + (combo > 5 ? ' x' + combo : ''), P.x + 6, P.y - 26, '#ffd850', 70); addScore(combo * 100); sfx('power'); }
   // the conga line goes down like dominoes
   if (e.conga) {
     const line = enemies.filter(o => o.conga === e.conga && !o.gone && !o.domino);
@@ -805,6 +804,7 @@ function updateEnemy(e) {
   enemyLine(e);
   if (e.domino > 0 && --e.domino === 0) { e.flash = 8; killEnemy(e); return; }
   if (e.mode === 'conga') {
+    if (e.flash > 0) e.flash--; if (e.stun > 0) e.stun--;
     const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
     e.face = dx >= 0 ? 1 : -1; e.vx = e.face * 0.45; e.anim += 0.05; moveBody(e);
     if (Math.abs(dx) < 46) for (const o of enemies) if (o.conga === e.conga && o.mode === 'conga') { o.mode = 'walk'; o.cd = 40; }
@@ -1194,7 +1194,8 @@ function updateMom() {
       }
       break;
   }
-  if (bossHittable() && overlap(P, bossBox())) hurt(B.x + 30, true);
+  // contact only hurts while she walks or stands; you can get in close to puke her mid-attack
+  if ((B.state === 'walk' || B.state === 'idle') && overlap(P, bossBox())) hurt(B.x + 30, true);
 }
 function updatePastor() {
   const B = boss;
@@ -1454,7 +1455,8 @@ function updateNotes() {
   notes = notes.filter(n => !n.dead);
 }
 function damageBoss(n, x, y) {
-  hitStop = Math.max(hitStop, 3);
+  // a beat of hit-stop, but not on every hit of a fast stream (turbo would stutter)
+  if (frame - lastBossStop > 14) { hitStop = Math.max(hitStop, 3); lastBossStop = frame; }
   boss.hp -= n; boss.flash = 8; shake = 3; sfx('bossHit'); addScore(100);
   if (boss.hp <= Math.floor(BOSS_HP / 2) && boss.phase === 1) { boss.phase = 2; popText(boss.kind === 'mom' ? 'NOW SHE\'S MAD!' : boss.kind === 'pastor' ? 'NOT COOL, DUDE!' : boss.kind === 'phono' ? 'SKIPPING!' : boss.kind === 'heli' ? 'ENGINE SMOKING!' : 'HE IS ENRAGED!', x, 120, '#ff5060'); }
   if (boss.hp <= 0) {

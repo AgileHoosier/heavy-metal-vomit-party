@@ -1389,7 +1389,7 @@ const GAMEOVER = [
   { art:sceneGameOver, song:'glory', text:'"SON, THAT WASN\'T PUKE. THAT WAS SIN LEAVING YOUR BODY. CONTINUE? CALL NOW."' },
 ];
 function runScenes(list, done, isOver) {
-  sceneList = list; sceneIdx = 0; afterScene = done; state = 'scene'; stateT = 0;
+  sceneList = list; sceneIdx = 0; afterScene = done; state = 'scene'; stateT = 0; syncFloorBadges();
   if (list[0].song) playSong(list[0].song);
 }
 function updateScene() {
@@ -1536,8 +1536,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     if (state === 'play') { state = 'pause'; pauseIdx = 0; }
     auSuspend();
-  } else if (state !== 'pause') {
-    auResume();
+  } else {
+    auResume(state === 'pause');   // back on the pause menu: sounds on, music still held
   }
 });
 function boot() {

@@ -79,5 +79,6 @@ async function bossRun(label, standOff) {
   step({ start:1 }); step();
   assert.strictEqual(G.state, 'title', 'the roof is the last floor: back to the title');
   console.log('Smoke test passed: all five floors, all five bosses, transitions and the ending. Screenshots in test/shots/.');
+  // exit now: letting Node tear down @napi-rs/canvas crashes V8 (external-memory check) after a passing run
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
