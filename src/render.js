@@ -337,7 +337,7 @@ function drawBasementWall(cx) {
 
 const PROPS_B1 = [
   { t:'bathdoor', x:4 }, { t:'merch', x:1960 }, { t:'bulb', x:60 }, { t:'washer', x:110 }, { t:'dryer', x:144 }, { t:'heater', x:290 },
-  { t:'couch', x:430 }, { t:'candles', x:500 }, { t:'bulb', x:560 }, { t:'boxes', x:600 }, { t:'candles', x:760, y:160 },
+  { t:'couch', x:430 }, { t:'candles', x:500 }, { t:'bulb', x:560 }, { t:'boxes', x:692 }, { t:'candles', x:760, y:160 },
   { t:'bulb', x:940 }, { t:'couch', x:1240 }, { t:'candles', x:1310 }, { t:'mirrorball', x:1440 }, { t:'bulb', x:1700 },
   { t:'candles', x:1900 }, { t:'bulb', x:2100 }, { t:'bgamps', x:2300 }, { t:'rug', x:2480 }, { t:'candles', x:2500 },
   { t:'candles', x:2700 }, { t:'mic', x:2560 }, { t:'spot', x:2664 },
@@ -349,16 +349,16 @@ const PROPS_F1 = [
 ];
 const PROPS_F2 = [
   { t:'basedoor', x:2, label:'1F' }, { t:'nightlight', x:150 }, { t:'nightlight', x:690 }, { t:'bunk', x:896, when:[1, 0] }, { t:'teddy', x:1150 }, { t:'nightlight', x:1270 },
-  { t:'tank', x:1824 }, { t:'towels', x:1960 }, { t:'lavalamp', x:2152 }, { t:'blacklight', x:2420 }, { t:'lavalamp', x:2560 }, { t:'bgamps', x:2600 },
+  { t:'tank', x:1824 }, { t:'towels', x:1960 }, { t:'lavalamp', x:2152 }, { t:'blacklight', x:2420 }, { t:'lavalamp', x:2540 }, { t:'bgamps', x:2612 },
   { t:'nightstand', x:2846 }, { t:'nightstand', x:3010 },
 ];
 const PROPS_F3 = [
-  { t:'basedoor', x:2, label:'2F' }, { t:'dressform', x:230 }, { t:'mannequins', x:660 }, { t:'mannequins', x:2440 }, { t:'xmastree', x:560 }, { t:'rocker', x:800 }, { t:'crib', x:990 },
-  { t:'dressform', x:1320 }, { t:'recordpile', x:1500 }, { t:'recordpile', x:1760 }, { t:'cashbags', x:2290 }, { t:'cashbags', x:2600 },
+  { t:'basedoor', x:2, label:'2F' }, { t:'dressform', x:230 }, { t:'mannequins', x:700 }, { t:'mannequins', x:2440 }, { t:'xmastree', x:560 }, { t:'rocker', x:800 }, { t:'crib', x:990 },
+  { t:'dressform', x:1320 }, { t:'recordpile', x:1620 }, { t:'recordpile', x:1760 }, { t:'cashbags', x:2290 }, { t:'cashbags', x:2616 },
   { t:'recordpile', x:2860 },
 ];
 const PROPS_RF = [
-  { t:'hatch', x:6 }, { t:'tvantenna', x:300 }, { t:'dish', x:690 }, { t:'tvantenna', x:1040 }, { t:'weathervane', x:1380 }, { t:'tvantenna', x:1700 },
+  { t:'hatch', x:6 }, { t:'tvantenna', x:300 }, { t:'dish', x:690 }, { t:'tvantenna', x:1040 }, { t:'weathervane', x:1380 }, { t:'tvantenna', x:1676 },
   { t:'glorydish', x:1560 }, { t:'dish', x:2120 }, { t:'mast', x:2700 },
 ];
 const PROPS = { b1:PROPS_B1, f1:PROPS_F1, f2:PROPS_F2, f3:PROPS_F3, rf:PROPS_RF };
@@ -492,7 +492,7 @@ function drawProps(cx) {
         ctx.fillStyle = '#8a8698'; ctx.beginPath(); ctx.ellipse(x + 11, GROUND - 30, 10, 6, -0.5, 0, 7); ctx.fill(); rect(x + 14, GROUND - 38, 2, 8, '#5a5468'); break;
       case 'weathervane': {
         const wd = Math.sign(wind || 1);
-        rect(x, GROUND - 60, 2, 60, '#5a5468'); rect(x - 12 * wd, GROUND - 56, 24, 2, '#c8a040'); rect(x + 10 * wd, GROUND - 60, 4, 8, '#c8a040'); text('N', x - 3, GROUND - 74, '#8a8698'); break;
+        rect(x, GROUND - 60, 2, 60, '#5a5468'); rect(x - 11, GROUND - 56, 24, 2, '#c8a040'); rect(wd > 0 ? x + 10 : x - 12, GROUND - 60, 4, 8, '#c8a040'); text('N', x - 3, GROUND - 74, '#8a8698'); break;
       }
       case 'mast':
         rect(x + 4, HUD + 30, 3, GROUND - HUD - 30, '#6a6478'); rect(x + 4, HUD + 30, 1, GROUND - HUD - 30, '#a8a4b8');
@@ -1036,7 +1036,7 @@ function drawDazed(d, cx) {
   ctx.drawImage(pick(set.dazed[Math.floor(d.anim) % 4], d.face), x, y);
   if (d.zap && (frame & 2)) { ctx.globalAlpha = 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(pick(set.dazed[0], d.face), x, y); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
   if (d.t > 10 && d.t < 80 && !d.tv && DAZED_LINES[d.type]) {
-    const str = seedPick(DAZED_LINES[d.type], d.x | 0), hw = str.length * 4 + 2;
+    const str = seedPick(DAZED_LINES[d.type], d.seed !== undefined ? d.seed : d.x | 0), hw = str.length * 4 + 2;
     text(str, Math.round(Math.max(hw, Math.min(W - hw, x + 15))), y - 10, '#c8c4d4', { align:'center', shadow:'#000' });
   }
 }
@@ -1385,13 +1385,14 @@ function runScenes(list, done) {
   sceneList = list; sceneIdx = 0; afterScene = done; state = 'scene'; stateT = 0; syncFloorBadges();
   if (list[0].song) playSong(list[0].song);
 }
+const sceneDoneT = sc => Math.max(Math.ceil(sc.text.length * 1.6), sc.items && sc.items.length ? 30 + (sc.items.length - 1) * 22 + 1 : 0);
 function updateScene() {
-  const sc = sceneList[sceneIdx], full = sc.text.length, shown = Math.floor(stateT / 1.6);
+  const sc = sceneList[sceneIdx], full = sc.text.length, shown = Math.floor(stateT / 1.6), doneT = sceneDoneT(sc);
   if (shown <= full && stateT % 4 === 0) sfx('type');
   const finish = () => { const cb = afterScene; afterScene = null; cb && cb(); };
   if (pressed.start && sceneList === INTRO) { finish(); return; }
   if (pressed.jump || pressed.fire || pressed.start) {
-    if (shown < full) stateT = Math.ceil(full * 1.6) + 1;
+    if (stateT < doneT) stateT = doneT;
     else if (sceneIdx < sceneList.length - 1) { sceneIdx++; stateT = 0; sfx('select'); if (sceneList[sceneIdx].song) playSong(sceneList[sceneIdx].song); }
     else finish();
   }
@@ -1405,7 +1406,7 @@ function drawScene() {
   let used = 0;
   wrap(sc.text, 37).forEach((ln, i) => { const part = shown.slice(used, used + ln.length); used += ln.length + 1; text(part, 12, 174 + i * 12, '#f4f0ff'); });
   if (sc.items) sc.items.forEach((it, i) => { if (stateT > 30 + i * 22) text(it, 166, 40 + i * 16, i === 6 ? '#ff5060' : '#ffd850', { shadow:'#000' }); });
-  if (shown.length >= sc.text.length && (frame >> 4) & 1) text(sceneIdx < sceneList.length - 1 ? 'NEXT ►' : (sceneList === GAMEOVER ? 'CONTINUE ►' : 'GO ►'), W - 10, 226, '#c8ff3c', { align:'right' });
+  if (stateT >= sceneDoneT(sc) && (frame >> 4) & 1) text(sceneIdx < sceneList.length - 1 ? 'NEXT ►' : (sceneList === GAMEOVER ? 'CONTINUE ►' : 'GO ►'), W - 10, 226, '#c8ff3c', { align:'right' });
   if (sceneList === INTRO) text('START: SKIP', 12, 226, '#5a5468');
 }
 
@@ -1498,7 +1499,7 @@ function drawTally() {
       text('THANKS FOR PLAYING', 160, 182, '#80c8ff', { align:'center' });
       text('RECORDS FOUND: ' + recordsFound + ' OF 5', 160, 196, '#ffd850', { align:'center' });
     }
-    if ((frame >> 4) & 1) text('PRESS START', 160, 222, '#ffffff', { align:'center' });
+    if (tally >= clearBonus && ((frame >> 4) & 1)) text('PRESS START', 160, 222, '#ffffff', { align:'center' });
   }
   ctx.drawImage(HERO.idle[(frame >> 4) & 1][0], 270, 190);
 }
@@ -1526,7 +1527,7 @@ function loop(ts) {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (state === 'play') { state = 'pause'; pauseIdx = 0; }
+    if (state === 'play') { state = 'pause'; pauseIdx = 0; for (const k of ACTS) frozenPress[k] = 0; }
     auSuspend();
   } else {
     auResume(state === 'pause');

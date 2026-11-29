@@ -953,7 +953,7 @@ function parse(str) {
   }
   return out.filter((_, i) => toks[i] !== '|');
 }
-const rep = (s, n) => Array(n).fill(s).join(' ');
+const rep = (s, n) => ' ' + Array(n).fill(s).join(' ') + ' ';
 const RIFF =
   "E2 . E2 E2 E2 . E2 E2 E2 . E2 E2 G2! ~ A2! ~ " +
   "E2 . E2 E2 E2 . E2 E2 E2 . E2 E2 D3! ~ C3! ~ " +
@@ -1002,7 +1002,7 @@ const SONGS = {
     bass:{ inst:'bass', vol:0.3, steps:parse(RIFF) },
     lead:{ inst:'lead', vol:0.05, steps:parse(
       "E5 ~ . . . . . . . . . . . . . . " + rep(". . . . . . . . . . . . . . . .", 2) +
-      "B4 ~ . . . . . . A#4 . B4 . D5 . E5 . " +
+      " B4 ~ . . . . . . A#4 . B4 . D5 . E5 . " +
       "E4 ~ ~ ~ G4 ~ A4 ~ B4 ~ ~ ~ A4 ~ G4 ~ " +
       "A4 ~ G4 ~ E4 ~ ~ ~ D4 ~ E4 ~ ~ ~ ~ ~ " +
       "C5 ~ ~ ~ B4 ~ A4 ~ G4 ~ A4 ~ B4 ~ ~ ~ " +
@@ -1013,7 +1013,7 @@ const SONGS = {
     gtr:{ inst:'gtr', vol:0.55, steps:parse(PARTY_RIFF) },
     bass:{ inst:'bass', vol:0.3, steps:parse(PARTY_RIFF) },
     lead:{ inst:'lead', vol:0.05, steps:parse(
-      rep(". . . . . . . . . . . . . . . .", 3) + "A4 . C5 . D5 . E5 . G5 . E5 . D5 . C5 . " +
+      rep(". . . . . . . . . . . . . . . .", 3) + " A4 . C5 . D5 . E5 . G5 . E5 . D5 . C5 . " +
       "A5 ~ ~ ~ G5 ~ E5 ~ ~ ~ D5 ~ E5 ~ ~ ~ " +
       "C5 ~ D5 ~ E5 ~ ~ ~ G5 ~ A5 ~ ~ ~ ~ ~ " +
       "F5 ~ ~ ~ E5 ~ D5 ~ C5 ~ D5 ~ E5 ~ ~ ~ " +
@@ -1027,7 +1027,7 @@ const SONGS = {
       "D5 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ " + rep(". . . . . . . . . . . . . . . .", 3)) },
     lead:{ inst:'lead', vol:0.05, steps:parse(
       rep(". . . . . . . . . . . . . . . .", 4) +
-      "D5 ~ ~ ~ F5 ~ E5 ~ D5 ~ C5 ~ A4 ~ ~ ~ " +
+      " D5 ~ ~ ~ F5 ~ E5 ~ D5 ~ C5 ~ A4 ~ ~ ~ " +
       "A#4 ~ ~ ~ A4 ~ G4 ~ A4 ~ ~ ~ ~ ~ ~ ~ " +
       "F5 ~ ~ ~ E5 ~ D5 ~ C5 ~ D5 ~ E5 ~ ~ ~ " +
       "D5 ~ F5 ~ A5 ~ G#5 ~ G5 ~ F5 ~ D5 ~ ~ ~") },
@@ -1041,7 +1041,7 @@ const SONGS = {
       "G#3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ G3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~") },
     lead:{ inst:'lead', vol:0.045, steps:parse(
       rep(". . . . . . . . . . . . . . . .", 4) +
-      "C5 ~ ~ ~ D#5 ~ ~ ~ D5 ~ C#5 ~ C5 ~ ~ ~ " +
+      " C5 ~ ~ ~ D#5 ~ ~ ~ D5 ~ C#5 ~ C5 ~ ~ ~ " +
       "G4 ~ ~ ~ F#4 ~ ~ ~ G4 ~ ~ ~ ~ ~ ~ ~ " +
       "G#4 ~ ~ ~ A#4 ~ ~ ~ C5 ~ ~ ~ D5 ~ ~ ~ " +
       "D#5 ~ D5 ~ C5 ~ A#4 ~ G4 ~ ~ ~ ~ ~ ~ ~") },
@@ -1052,7 +1052,7 @@ const SONGS = {
     bass:{ inst:'bass', vol:0.3, steps:parse(ROOF_RIFF) },
     lead:{ inst:'lead', vol:0.05, steps:parse(
       rep(". . . . . . . . . . . . . . . .", 4) +
-      "B4 ~ ~ ~ E5 ~ ~ ~ G5 ~ F#5 ~ E5 ~ D5 ~ " +
+      " B4 ~ ~ ~ E5 ~ ~ ~ G5 ~ F#5 ~ E5 ~ D5 ~ " +
       "E5 ~ ~ ~ B4 ~ ~ ~ D5 ~ C5 ~ B4 ~ A4 ~ " +
       "C5 ~ ~ ~ G5 ~ ~ ~ D5 ~ ~ ~ A5 ~ ~ ~ " +
       "B5 ~ A5 ~ G5 ~ F#5 ~ E5 ~ ~ ~ ~ ~ ~ ~") },
@@ -1095,7 +1095,7 @@ const SONGS = {
 for (const k in SONGS) { const s = SONGS[k]; s.len = Math.max(...Object.values(s.ch).map(c => c.steps.length)); }
 
 function sched() {
-  if (!AU.ctx || !AU.song || AU.paused) return;
+  if (!AU.ctx || AU.ctx.state !== 'running' || !AU.song || AU.paused) return;
   const s = AU.song, sd = 60 / s.bpm / 4;
   if (AU.next < AU.ctx.currentTime - 0.2) AU.next = AU.ctx.currentTime + 0.02;
   while (AU.song === s && AU.next < AU.ctx.currentTime + 0.12) {
@@ -1173,7 +1173,7 @@ const SFX = {
   snot()   { const t = AU.ctx.currentTime; noiseHit(AU.sGain, t, 0.05, 0.25, 'lowpass', 500); noiseHit(AU.sGain, t + 0.05, 0.14, 0.3, 'bandpass', 2600, 900, 2); osc('square', 700, t + 0.05, 0.1, AU.sGain, 0.04, 1400); },
   type()   { const t = AU.ctx.currentTime; osc('square', 1300, t, 0.015, AU.sGain, 0.02); },
 };
-function sfx(name) { if (AU.ctx && AU.on) try { SFX[name](); } catch (e) {} }
+function sfx(name) { if (AU.ctx && AU.ctx.state === 'running' && AU.on) try { SFX[name](); } catch (e) {} }
 
 const screenEl = document.getElementById('screen');
 const cv = document.getElementById('game');
@@ -1259,13 +1259,15 @@ const held = {}, pressed = {}, kbd = {}, touch = {}, prevHeld = {};
 for (const a of ACTS) held[a] = pressed[a] = kbd[a] = touch[a] = prevHeld[a] = 0;
 const KEYMAP = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down',
   KeyZ:'jump', KeyK:'jump', Space:'jump', KeyX:'fire', KeyJ:'fire', KeyC:'snot', KeyI:'snot', KeyV:'fart', KeyL:'fart', Enter:'start', KeyP:'start', Escape:'start' };
+const keysDown = new Set();
+const syncKbd = a => { kbd[a] = 0; for (const c of keysDown) if (KEYMAP[c] === a) { kbd[a] = 1; break; } };
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
   if (e.code === 'KeyM') { if (e.repeat) return; auInit(); setSound(!AU.on); return; }
-  const a = KEYMAP[e.code]; if (a) { kbd[a] = 1; e.preventDefault(); auInit(); }
+  const a = KEYMAP[e.code]; if (a) { e.preventDefault(); if (e.repeat && !keysDown.has(e.code)) return; keysDown.add(e.code); kbd[a] = 1; auInit(); }
 });
-addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a) { kbd[a] = 0; e.preventDefault(); } });
-addEventListener('blur', () => { for (const a of ACTS) kbd[a] = touch[a] = 0; screenTouch = null; });
+addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a) { keysDown.delete(e.code); syncKbd(a); e.preventDefault(); } });
+addEventListener('blur', () => { keysDown.clear(); screenTouches.clear(); for (const a of ACTS) kbd[a] = touch[a] = 0; });
 function pollInput() {
   const gp = {};
   try {
@@ -1294,16 +1296,20 @@ document.querySelectorAll('#pad .pb').forEach(el => {
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
   el.addEventListener('lostpointercapture', off); el.addEventListener('contextmenu', e => e.preventDefault());
 });
-let screenTouch = null;
-screenEl.addEventListener('pointerdown', () => {
+const screenTouches = new Map();
+const clearScreenTouch = e => {
+  const id = e && e.pointerId != null ? e.pointerId : 0;
+  const a = screenTouches.get(id);
+  if (!a) return;
+  screenTouches.delete(id);
+  if (![...screenTouches.values()].includes(a)) touch[a] = 0;
+};
+screenEl.addEventListener('pointerdown', e => {
   screenEl.focus(); auInit();
-  if (state === 'title') {
-    touch.start = 1; screenTouch = 'start';
-  } else if (state === 'scene') {
-    touch.jump = 1; screenTouch = 'jump';
-  }
+  clearScreenTouch(e);
+  const a = demo || state === 'title' ? 'start' : state === 'scene' ? 'jump' : null;
+  if (a) { screenTouches.set(e && e.pointerId != null ? e.pointerId : 0, a); touch[a] = 1; }
 });
-const clearScreenTouch = () => { if (screenTouch) { touch[screenTouch] = 0; screenTouch = null; } };
 addEventListener('pointerup', clearScreenTouch);
 addEventListener('pointercancel', clearScreenTouch);
 const floorBadges = Array.from(document.querySelectorAll('#floors .floor'));
@@ -1319,7 +1325,7 @@ function syncFloorBadges() {
   });
 }
 const sndBtn = document.getElementById('snd');
-sndBtn.addEventListener('click', () => { auInit(); setSound(!AU.on); });
+sndBtn.addEventListener('click', () => { auInit(); setSound(!AU.on); screenEl.focus(); });
 function setSound(on) {
   AU.on = on; if (AU.master) AU.master.gain.value = on ? 0.5 : 0;
   sndBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); sndBtn.textContent = on ? 'SOUND ON' : 'SOUND OFF';
@@ -1329,6 +1335,7 @@ const crtBtn = document.getElementById('crt');
 crtBtn.addEventListener('click', () => {
   const on = !screenEl.classList.contains('crt'); screenEl.classList.toggle('crt', on);
   crtBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); crtBtn.textContent = on ? 'CRT ON' : 'CRT OFF';
+  screenEl.focus();
 });
 document.getElementById('fs').addEventListener('click', () => {
   try { const p = screenEl.requestFullscreen ? screenEl.requestFullscreen() : null; if (p && p.catch) p.catch(() => {}); } catch (e) {}
@@ -1408,7 +1415,7 @@ const LEVELS = {
     pools:{ ground:['mosher', 'pusher'] },
     spawns:[['pusher', 20], ['aerobic', 30], ['airg', 52], ['aerobic', 63],
             ['aerobic', 88, { conga:'A', idx:0 }], ['aerobic', 89.3, { conga:'A', idx:1 }], ['aerobic', 90.6, { conga:'A', idx:2 }], ['aerobic', 91.9, { conga:'A', idx:3 }],
-            ['ground', 102], ['airg', 118], ['aerobic', 137], ['airg', 146], ['pusher', 154], ['mosher', 162]],
+            ['ground', 106], ['airg', 118], ['aerobic', 142], ['airg', 146], ['pusher', 154], ['mosher', 162]],
     pickups:[['pizza', 17], ['record', 34.5], ['punch', 75], ['turbo', 85], ['pizza', 112], ['pizza', 159.5]],
     tvs:[8, 60, 89, 121, 156], checks:[3, 52, 100, 136, 166], gag:{ col:25, kind:'phone' }, next:'f2',
     zone:tx => tx < 60 ? 'lino' : tx < 140 ? 'shag' : 'wood', doorSign:['NO', 'ENTRY'],
@@ -1486,7 +1493,7 @@ const LEVELS = {
     ],
     pools:{ ground:['mosher', 'pusher'], air:['sheet'] },
     spawns:[['mosher', 33], ['doll', 46], ['sheet', 50], ['doll', 74], ['airg', 82], ['doll', 100],
-            ['aerobic', 108], ['mosher', 116], ['doll', 124], ['sheet', 134], ['pusher', 142], ['doll', 152], ['airg', 158], ['mosher', 166], ['doll', 172]],
+            ['aerobic', 108], ['mosher', 116], ['doll', 124], ['sheet', 134], ['pusher', 145], ['doll', 152], ['airg', 158], ['mosher', 166], ['doll', 172]],
     pickups:[['punch', 36], ['pizza', 71.5], ['record', 105], ['pizza', 135.5], ['punch', 155.5], ['pizza', 174]],
     tvs:[7, 48, 81, 113, 143], checks:[3, 50, 100, 140, 176], gag:{ col:26, kind:'dice' }, next:'rf', trashEnd:178, doorSign:['TO', 'ROOF'],
   },
@@ -1594,6 +1601,7 @@ function moveBody(e, grav = 0.26, maxFall = 6) {
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 function edgeAhead(e) {
   const fx = e.face > 0 ? e.x + e.w + 1 : e.x - 1;
+  if (camLock && fx < ARENA_X + 2) return true;
   const below = tileT(Math.floor(fx / T), Math.floor((e.y + e.h + 2) / T));
   const ahead = tileT(Math.floor(fx / T), Math.floor((e.y + e.h - 3) / T));
   return !isFloor(below) || isSolid(ahead);
@@ -1634,8 +1642,8 @@ function resetLevel(fromCp = false) {
   for (const k of ACTS) frozenPress[k] = 0;
   trash = makeTrash();
   const startX = CHECKS[keepCp] * T + 14;
-  spawns = SPAWNS.map(([type, x, o]) => ({ type, x:x * T, done:fromCp && keepCp > 0 && x * T < startX - 48, o }));
-  for (const [a, b] of FLOODS) for (let c = a; c <= b; c++) puddles.push({ x:c * T, y:groundYAt(c * T + 8, 0), w:16, life:Infinity, perm:true });
+  spawns = SPAWNS.map(([type, x, o]) => ({ type, x:x * T, done:fromCp && keepCp > 0 && x * T <= startX, o }));
+  for (const [a, b] of FLOODS) for (let c = a; c <= b; c++) if (isSolid(tileT(c, 13)) && !isSolid(tileT(c, 12))) puddles.push({ x:c * T, y:GROUND, w:16, life:Infinity, perm:true });
   const Rtoy = rng(mixSeed(runSeed * 37 + FLOOR_ORDER.indexOf(L.id) + 99));
   toys = L.toys ? L.toys(Rtoy) : []; combo = 0; comboT = 0; hitStop = 0; smite = null;
   pickups = PICKUPS.map(([type, x]) => {
@@ -1657,6 +1665,7 @@ function resetLevel(fromCp = false) {
   if (!fromCp) { cpRecord = false; cpScore = floorScore; cpTvsOff = []; cpGag = false; }
   P = newPlayer(startX);
   P.y = groundYAt(startX + 6, P.h);
+  if (fromCp) P.inv = 90;
   if (keepRec) P.record = true;
   cam = Math.max(0, Math.min(P.x - 140, COLS * T - W));
   syncFloorBadges();
@@ -1737,7 +1746,10 @@ function update() {
       break;
     case 'tally':
       updateParts();
-      if (stateT > 40 && tally < clearBonus) { const s = Math.min(50, clearBonus - tally); tally += s; score += s; if (stateT % 3 === 0) sfx('type'); }
+      if (stateT > 40 && tally < clearBonus) {
+        if (pressed.start || pressed.jump) { score += clearBonus - tally; tally = clearBonus; stateT = Math.max(stateT, 121); sfx('select'); break; }
+        const s = Math.min(50, clearBonus - tally); tally += s; score += s; if (stateT % 3 === 0) sfx('type');
+      }
       if (stateT > 120 && tally >= clearBonus && (pressed.start || pressed.jump)) {
         saveHi(); sfx('select'); stopSong();
         if (L.next && LEVELS[L.next]) { loadLevel(L.next); floorScore = score; resetLevel(false); toFloorCard(); }
@@ -1805,10 +1817,14 @@ function updatePlay() {
       sfx('check'); popText('CHECKPOINT', l.x + 6, GROUND - 40, '#ff88cc');
     }
   });
-  for (const e of enemies) updateEnemy(e);
+  for (const e of enemies) { updateEnemy(e); if (state !== 'play') break; }
   enemies = enemies.filter(e => !e.gone);
-  updateDazed(); updateBlobs(); updateSnots(); updateClouds(); updateTracts(); updateBoss(); updateSticks(); updateWaves(); updateMomStuff(); updateNotes(); updateDiscs();
+  for (const fn of [updateDazed, updateBlobs, updateSnots, updateClouds, updateTracts, updateBoss, updateSticks, updateWaves, updateMomStuff, updateNotes, updateDiscs]) {
+    if (state !== 'play') break;
+    fn();
+  }
   blobs = blobs.filter(b => !b.dead); snots = snots.filter(s => !s.dead);
+  if (state !== 'play') return;
   updatePickups(); updateTrash(); updateTVs(); updateParts();
   for (const p of puddles) p.life--; puddles = puddles.filter(p => p.life > 0);
   updateToys(); if (comboT > 0 && --comboT === 0) combo = 0;
@@ -1869,7 +1885,7 @@ function updatePlayer() {
   if (p.onGround) p.fartJumped = false;
   if (pressed.fart && !p.fartCd) {
     if (!p.onGround && !p.fartJumped) {
-      p.fartJumped = true; p.fartCd = 30; p.fartT = 14; p.vy = -4.6; sfx('fart');
+      p.fartJumped = true; p.fartCd = 30; p.fartT = 14; p.vy = -4.6; p.bounceT = Math.max(p.bounceT, 18); sfx('fart');
       clouds.push({ x:p.x + 6, y:p.y + p.h + 2, r:3, max:14, life:60, hit:new Set() });
       popText('PFFT!', p.x + 6, p.y + p.h + 4, '#c8c060', 30);
     } else if (p.onGround) {
@@ -1919,7 +1935,7 @@ function killEnemy(e, byStorm = false) {
   addScore(e.type === 'mosher' ? 300 : e.type === 'pusher' ? 200 : 250, cx, e.y - 10);
   popText('PURGED!', cx, e.y - 20, '#c8ff3c', 50);
   const tv = nearestTV(cx, 150);
-  dazed.push({ type:e.type, x:e.x, y:e.y, w:12, h:32, vx:0, vy:0, face:tv ? (tv.x + 16 > cx ? 1 : -1) : (P.x < e.x ? 1 : -1), t:0, tv, onGround:true, anim:0 });
+  dazed.push({ type:e.type, x:e.x, y:e.y, w:12, h:32, vx:0, vy:0, face:tv ? (tv.x + 16 > cx ? 1 : -1) : (P.x < e.x ? 1 : -1), t:0, tv, onGround:true, anim:0, seed:(e.x | 0) + frame });
 }
 const LINES = {
   mosher:['THIS VEST IS PURE', 'MUSIC? NO THANKS', 'I MISS MY LEATHER', 'DEWEY KNOWS BEST', 'HAVE YOU TRIED SMILING?'],
@@ -1959,10 +1975,12 @@ function updateEnemy(e) {
   else patrol(e, 1.05);
   if (e.slimed > 0) { e.slimed--; e.vx *= 0.45; if (frame % 10 === 0) parts.push({ x:e.x + Math.random() * e.w, y:e.y + 6 + Math.random() * 10, vx:0, vy:0.6, life:24, c:'#9ad828', g:0.05 }); }
   moveBody(e);
+  if (camLock && e.x < ARENA_X + 2) { e.x = ARENA_X + 2; e.vx = Math.max(0, e.vx); e.hitWall = -1; }
   if (e.hitWall && !e.slip) { e.face = -e.hitWall; if (e.mode === 'charge') { e.mode = 'dizzy'; e.mt = 70; shake = 3; sfx('hit'); } }
   e.anim += Math.abs(e.vx) * (e.type === 'rat' ? 0.25 : 0.09);
   if (e.onGround && !e.slip && !e.slipCd) {
     for (const p of puddles) {
+      if (p.perm && !e.stun && !e.slimed) continue;
       if (Math.abs(e.y + e.h - p.y) < 2 && e.x + e.w > p.x + 2 && e.x < p.x + p.w - 2) {
         e.slip = 46; e.slipCd = 140; e.vx = (e.vx >= 0 ? 1 : -1) * 1.8; e.hp--; e.flash = 8;
         sfx('slip'); popText('SLIP!', e.x + e.w / 2, e.y - 10, '#c8ff3c'); addScore(50);
@@ -2070,7 +2088,7 @@ function updatePusher(e) {
 function updateDazed() {
   for (const d of dazed) {
     d.t++;
-    if (d.tv && !d.tv.on) { d.tv = null; d.face = P.x < d.x ? 1 : -1; }
+    if (d.tv && !d.tv.on) { d.tv = null; d.zap = 0; d.face = P.x < d.x ? 1 : -1; }
     if (d.tv) {
       const tx = d.tv.x + 16 - 6;
       d.face = tx > d.x ? 1 : -1;
@@ -2482,12 +2500,12 @@ function updateHeli() {
     }
     case 'spot': {
       fly(B.tx, 40 + bob, 0.03);
-      if (B.t === 1) { B.spot = { x:B.x, lock:0, strikes:0 }; popText('LET ME SEE YOU, SON!', B.x, B.y - 26, '#fff0a0', 50); }
+      if (B.t === 1) { B.spot = { x:B.x, lock:0, strikes:0, track:0 }; popText('LET ME SEE YOU, SON!', B.x, B.y - 26, '#fff0a0', 50); }
       const S = B.spot;
-      if (!S.lock) { S.x += Math.sign(pcx - S.x) * Math.min(Math.abs(pcx - S.x), p2 ? 2.6 : 1.9); if (Math.abs(pcx - S.x) < 4 || B.t > 150) { S.lock = 1; sfx('charge'); } }
+      if (!S.lock) { S.track++; S.x += Math.sign(pcx - S.x) * Math.min(Math.abs(pcx - S.x), p2 ? 2.6 : 1.9); if (Math.abs(pcx - S.x) < 4 || S.track > 150) { S.lock = 1; sfx('charge'); } }
       else if (++S.lock === 50) { sfx('zap'); shake = 6; S.fire = 12; }
       if (S.fire > 0) { S.fire--; if (overlap(P, { x:S.x - 12, y:0, w:24, h:GROUND })) hurt(S.x, false); if (frame % 2 === 0) burst(S.x, GROUND - 4, 4, ['#ffffff', '#fff0a0'], 2); }
-      if (S.lock > 68) { S.strikes++; if (p2 && S.strikes < 2) { S.lock = 0; } else { B.state = 'idle'; B.t = 0; B.spot = null; } }
+      if (S.lock > 68) { S.strikes++; if (p2 && S.strikes < 2) { S.lock = 0; S.track = 0; } else { B.state = 'idle'; B.t = 0; B.spot = null; } }
       break;
     }
     case 'strafe': {
@@ -2615,7 +2633,7 @@ function updateWaves() {
     w.x += w.vx; w.life--;
     if (overlap(P, w)) hurt(w.x + 6, false);
     const fx = Math.floor((w.x + 7 + Math.sign(w.vx) * 7) / T), gy = w.ground || GROUND;
-    if (w.life <= 0 || isSolid(tileT(fx, Math.floor((gy - 4) / T))) || !isSolid(tileT(fx, Math.floor((gy + 2) / T)))) w.dead = true;
+    if (w.life <= 0 || isSolid(tileT(fx, Math.floor((gy - 4) / T))) || !isFloor(tileT(fx, Math.floor((gy + 2) / T)))) w.dead = true;
   }
   waves = waves.filter(w => !w.dead);
 }
@@ -3097,7 +3115,7 @@ function drawBasementWall(cx) {
 
 const PROPS_B1 = [
   { t:'bathdoor', x:4 }, { t:'merch', x:1960 }, { t:'bulb', x:60 }, { t:'washer', x:110 }, { t:'dryer', x:144 }, { t:'heater', x:290 },
-  { t:'couch', x:430 }, { t:'candles', x:500 }, { t:'bulb', x:560 }, { t:'boxes', x:600 }, { t:'candles', x:760, y:160 },
+  { t:'couch', x:430 }, { t:'candles', x:500 }, { t:'bulb', x:560 }, { t:'boxes', x:692 }, { t:'candles', x:760, y:160 },
   { t:'bulb', x:940 }, { t:'couch', x:1240 }, { t:'candles', x:1310 }, { t:'mirrorball', x:1440 }, { t:'bulb', x:1700 },
   { t:'candles', x:1900 }, { t:'bulb', x:2100 }, { t:'bgamps', x:2300 }, { t:'rug', x:2480 }, { t:'candles', x:2500 },
   { t:'candles', x:2700 }, { t:'mic', x:2560 }, { t:'spot', x:2664 },
@@ -3109,16 +3127,16 @@ const PROPS_F1 = [
 ];
 const PROPS_F2 = [
   { t:'basedoor', x:2, label:'1F' }, { t:'nightlight', x:150 }, { t:'nightlight', x:690 }, { t:'bunk', x:896, when:[1, 0] }, { t:'teddy', x:1150 }, { t:'nightlight', x:1270 },
-  { t:'tank', x:1824 }, { t:'towels', x:1960 }, { t:'lavalamp', x:2152 }, { t:'blacklight', x:2420 }, { t:'lavalamp', x:2560 }, { t:'bgamps', x:2600 },
+  { t:'tank', x:1824 }, { t:'towels', x:1960 }, { t:'lavalamp', x:2152 }, { t:'blacklight', x:2420 }, { t:'lavalamp', x:2540 }, { t:'bgamps', x:2612 },
   { t:'nightstand', x:2846 }, { t:'nightstand', x:3010 },
 ];
 const PROPS_F3 = [
-  { t:'basedoor', x:2, label:'2F' }, { t:'dressform', x:230 }, { t:'mannequins', x:660 }, { t:'mannequins', x:2440 }, { t:'xmastree', x:560 }, { t:'rocker', x:800 }, { t:'crib', x:990 },
-  { t:'dressform', x:1320 }, { t:'recordpile', x:1500 }, { t:'recordpile', x:1760 }, { t:'cashbags', x:2290 }, { t:'cashbags', x:2600 },
+  { t:'basedoor', x:2, label:'2F' }, { t:'dressform', x:230 }, { t:'mannequins', x:700 }, { t:'mannequins', x:2440 }, { t:'xmastree', x:560 }, { t:'rocker', x:800 }, { t:'crib', x:990 },
+  { t:'dressform', x:1320 }, { t:'recordpile', x:1620 }, { t:'recordpile', x:1760 }, { t:'cashbags', x:2290 }, { t:'cashbags', x:2616 },
   { t:'recordpile', x:2860 },
 ];
 const PROPS_RF = [
-  { t:'hatch', x:6 }, { t:'tvantenna', x:300 }, { t:'dish', x:690 }, { t:'tvantenna', x:1040 }, { t:'weathervane', x:1380 }, { t:'tvantenna', x:1700 },
+  { t:'hatch', x:6 }, { t:'tvantenna', x:300 }, { t:'dish', x:690 }, { t:'tvantenna', x:1040 }, { t:'weathervane', x:1380 }, { t:'tvantenna', x:1676 },
   { t:'glorydish', x:1560 }, { t:'dish', x:2120 }, { t:'mast', x:2700 },
 ];
 const PROPS = { b1:PROPS_B1, f1:PROPS_F1, f2:PROPS_F2, f3:PROPS_F3, rf:PROPS_RF };
@@ -3252,7 +3270,7 @@ function drawProps(cx) {
         ctx.fillStyle = '#8a8698'; ctx.beginPath(); ctx.ellipse(x + 11, GROUND - 30, 10, 6, -0.5, 0, 7); ctx.fill(); rect(x + 14, GROUND - 38, 2, 8, '#5a5468'); break;
       case 'weathervane': {
         const wd = Math.sign(wind || 1);
-        rect(x, GROUND - 60, 2, 60, '#5a5468'); rect(x - 12 * wd, GROUND - 56, 24, 2, '#c8a040'); rect(x + 10 * wd, GROUND - 60, 4, 8, '#c8a040'); text('N', x - 3, GROUND - 74, '#8a8698'); break;
+        rect(x, GROUND - 60, 2, 60, '#5a5468'); rect(x - 11, GROUND - 56, 24, 2, '#c8a040'); rect(wd > 0 ? x + 10 : x - 12, GROUND - 60, 4, 8, '#c8a040'); text('N', x - 3, GROUND - 74, '#8a8698'); break;
       }
       case 'mast':
         rect(x + 4, HUD + 30, 3, GROUND - HUD - 30, '#6a6478'); rect(x + 4, HUD + 30, 1, GROUND - HUD - 30, '#a8a4b8');
@@ -3796,7 +3814,7 @@ function drawDazed(d, cx) {
   ctx.drawImage(pick(set.dazed[Math.floor(d.anim) % 4], d.face), x, y);
   if (d.zap && (frame & 2)) { ctx.globalAlpha = 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(pick(set.dazed[0], d.face), x, y); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
   if (d.t > 10 && d.t < 80 && !d.tv && DAZED_LINES[d.type]) {
-    const str = seedPick(DAZED_LINES[d.type], d.x | 0), hw = str.length * 4 + 2;
+    const str = seedPick(DAZED_LINES[d.type], d.seed !== undefined ? d.seed : d.x | 0), hw = str.length * 4 + 2;
     text(str, Math.round(Math.max(hw, Math.min(W - hw, x + 15))), y - 10, '#c8c4d4', { align:'center', shadow:'#000' });
   }
 }
@@ -4145,13 +4163,14 @@ function runScenes(list, done) {
   sceneList = list; sceneIdx = 0; afterScene = done; state = 'scene'; stateT = 0; syncFloorBadges();
   if (list[0].song) playSong(list[0].song);
 }
+const sceneDoneT = sc => Math.max(Math.ceil(sc.text.length * 1.6), sc.items && sc.items.length ? 30 + (sc.items.length - 1) * 22 + 1 : 0);
 function updateScene() {
-  const sc = sceneList[sceneIdx], full = sc.text.length, shown = Math.floor(stateT / 1.6);
+  const sc = sceneList[sceneIdx], full = sc.text.length, shown = Math.floor(stateT / 1.6), doneT = sceneDoneT(sc);
   if (shown <= full && stateT % 4 === 0) sfx('type');
   const finish = () => { const cb = afterScene; afterScene = null; cb && cb(); };
   if (pressed.start && sceneList === INTRO) { finish(); return; }
   if (pressed.jump || pressed.fire || pressed.start) {
-    if (shown < full) stateT = Math.ceil(full * 1.6) + 1;
+    if (stateT < doneT) stateT = doneT;
     else if (sceneIdx < sceneList.length - 1) { sceneIdx++; stateT = 0; sfx('select'); if (sceneList[sceneIdx].song) playSong(sceneList[sceneIdx].song); }
     else finish();
   }
@@ -4165,7 +4184,7 @@ function drawScene() {
   let used = 0;
   wrap(sc.text, 37).forEach((ln, i) => { const part = shown.slice(used, used + ln.length); used += ln.length + 1; text(part, 12, 174 + i * 12, '#f4f0ff'); });
   if (sc.items) sc.items.forEach((it, i) => { if (stateT > 30 + i * 22) text(it, 166, 40 + i * 16, i === 6 ? '#ff5060' : '#ffd850', { shadow:'#000' }); });
-  if (shown.length >= sc.text.length && (frame >> 4) & 1) text(sceneIdx < sceneList.length - 1 ? 'NEXT ►' : (sceneList === GAMEOVER ? 'CONTINUE ►' : 'GO ►'), W - 10, 226, '#c8ff3c', { align:'right' });
+  if (stateT >= sceneDoneT(sc) && (frame >> 4) & 1) text(sceneIdx < sceneList.length - 1 ? 'NEXT ►' : (sceneList === GAMEOVER ? 'CONTINUE ►' : 'GO ►'), W - 10, 226, '#c8ff3c', { align:'right' });
   if (sceneList === INTRO) text('START: SKIP', 12, 226, '#5a5468');
 }
 
@@ -4258,7 +4277,7 @@ function drawTally() {
       text('THANKS FOR PLAYING', 160, 182, '#80c8ff', { align:'center' });
       text('RECORDS FOUND: ' + recordsFound + ' OF 5', 160, 196, '#ffd850', { align:'center' });
     }
-    if ((frame >> 4) & 1) text('PRESS START', 160, 222, '#ffffff', { align:'center' });
+    if (tally >= clearBonus && ((frame >> 4) & 1)) text('PRESS START', 160, 222, '#ffffff', { align:'center' });
   }
   ctx.drawImage(HERO.idle[(frame >> 4) & 1][0], 270, 190);
 }
@@ -4286,7 +4305,7 @@ function loop(ts) {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (state === 'play') { state = 'pause'; pauseIdx = 0; }
+    if (state === 'play') { state = 'pause'; pauseIdx = 0; for (const k of ACTS) frozenPress[k] = 0; }
     auSuspend();
   } else {
     auResume(state === 'pause');

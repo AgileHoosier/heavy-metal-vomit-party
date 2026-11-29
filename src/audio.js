@@ -108,7 +108,7 @@ function parse(str) {
   }
   return out.filter((_, i) => toks[i] !== '|');
 }
-const rep = (s, n) => Array(n).fill(s).join(' ');
+const rep = (s, n) => ' ' + Array(n).fill(s).join(' ') + ' ';
 const RIFF =
   "E2 . E2 E2 E2 . E2 E2 E2 . E2 E2 G2! ~ A2! ~ " +
   "E2 . E2 E2 E2 . E2 E2 E2 . E2 E2 D3! ~ C3! ~ " +
@@ -157,7 +157,7 @@ const SONGS = {
     bass:{ inst:'bass', vol:0.3, steps:parse(RIFF) },
     lead:{ inst:'lead', vol:0.05, steps:parse(
       "E5 ~ . . . . . . . . . . . . . . " + rep(". . . . . . . . . . . . . . . .", 2) +
-      "B4 ~ . . . . . . A#4 . B4 . D5 . E5 . " +
+      " B4 ~ . . . . . . A#4 . B4 . D5 . E5 . " +
       "E4 ~ ~ ~ G4 ~ A4 ~ B4 ~ ~ ~ A4 ~ G4 ~ " +
       "A4 ~ G4 ~ E4 ~ ~ ~ D4 ~ E4 ~ ~ ~ ~ ~ " +
       "C5 ~ ~ ~ B4 ~ A4 ~ G4 ~ A4 ~ B4 ~ ~ ~ " +
@@ -168,7 +168,7 @@ const SONGS = {
     gtr:{ inst:'gtr', vol:0.55, steps:parse(PARTY_RIFF) },
     bass:{ inst:'bass', vol:0.3, steps:parse(PARTY_RIFF) },
     lead:{ inst:'lead', vol:0.05, steps:parse(
-      rep(". . . . . . . . . . . . . . . .", 3) + "A4 . C5 . D5 . E5 . G5 . E5 . D5 . C5 . " +
+      rep(". . . . . . . . . . . . . . . .", 3) + " A4 . C5 . D5 . E5 . G5 . E5 . D5 . C5 . " +
       "A5 ~ ~ ~ G5 ~ E5 ~ ~ ~ D5 ~ E5 ~ ~ ~ " +
       "C5 ~ D5 ~ E5 ~ ~ ~ G5 ~ A5 ~ ~ ~ ~ ~ " +
       "F5 ~ ~ ~ E5 ~ D5 ~ C5 ~ D5 ~ E5 ~ ~ ~ " +
@@ -182,7 +182,7 @@ const SONGS = {
       "D5 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ " + rep(". . . . . . . . . . . . . . . .", 3)) },
     lead:{ inst:'lead', vol:0.05, steps:parse(
       rep(". . . . . . . . . . . . . . . .", 4) +
-      "D5 ~ ~ ~ F5 ~ E5 ~ D5 ~ C5 ~ A4 ~ ~ ~ " +
+      " D5 ~ ~ ~ F5 ~ E5 ~ D5 ~ C5 ~ A4 ~ ~ ~ " +
       "A#4 ~ ~ ~ A4 ~ G4 ~ A4 ~ ~ ~ ~ ~ ~ ~ " +
       "F5 ~ ~ ~ E5 ~ D5 ~ C5 ~ D5 ~ E5 ~ ~ ~ " +
       "D5 ~ F5 ~ A5 ~ G#5 ~ G5 ~ F5 ~ D5 ~ ~ ~") },
@@ -196,7 +196,7 @@ const SONGS = {
       "G#3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ G3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~") },
     lead:{ inst:'lead', vol:0.045, steps:parse(
       rep(". . . . . . . . . . . . . . . .", 4) +
-      "C5 ~ ~ ~ D#5 ~ ~ ~ D5 ~ C#5 ~ C5 ~ ~ ~ " +
+      " C5 ~ ~ ~ D#5 ~ ~ ~ D5 ~ C#5 ~ C5 ~ ~ ~ " +
       "G4 ~ ~ ~ F#4 ~ ~ ~ G4 ~ ~ ~ ~ ~ ~ ~ " +
       "G#4 ~ ~ ~ A#4 ~ ~ ~ C5 ~ ~ ~ D5 ~ ~ ~ " +
       "D#5 ~ D5 ~ C5 ~ A#4 ~ G4 ~ ~ ~ ~ ~ ~ ~") },
@@ -207,7 +207,7 @@ const SONGS = {
     bass:{ inst:'bass', vol:0.3, steps:parse(ROOF_RIFF) },
     lead:{ inst:'lead', vol:0.05, steps:parse(
       rep(". . . . . . . . . . . . . . . .", 4) +
-      "B4 ~ ~ ~ E5 ~ ~ ~ G5 ~ F#5 ~ E5 ~ D5 ~ " +
+      " B4 ~ ~ ~ E5 ~ ~ ~ G5 ~ F#5 ~ E5 ~ D5 ~ " +
       "E5 ~ ~ ~ B4 ~ ~ ~ D5 ~ C5 ~ B4 ~ A4 ~ " +
       "C5 ~ ~ ~ G5 ~ ~ ~ D5 ~ ~ ~ A5 ~ ~ ~ " +
       "B5 ~ A5 ~ G5 ~ F#5 ~ E5 ~ ~ ~ ~ ~ ~ ~") },
@@ -250,7 +250,7 @@ const SONGS = {
 for (const k in SONGS) { const s = SONGS[k]; s.len = Math.max(...Object.values(s.ch).map(c => c.steps.length)); }
 
 function sched() {
-  if (!AU.ctx || !AU.song || AU.paused) return;
+  if (!AU.ctx || AU.ctx.state !== 'running' || !AU.song || AU.paused) return;
   const s = AU.song, sd = 60 / s.bpm / 4;
   if (AU.next < AU.ctx.currentTime - 0.2) AU.next = AU.ctx.currentTime + 0.02;
   while (AU.song === s && AU.next < AU.ctx.currentTime + 0.12) {
@@ -328,4 +328,4 @@ const SFX = {
   snot()   { const t = AU.ctx.currentTime; noiseHit(AU.sGain, t, 0.05, 0.25, 'lowpass', 500); noiseHit(AU.sGain, t + 0.05, 0.14, 0.3, 'bandpass', 2600, 900, 2); osc('square', 700, t + 0.05, 0.1, AU.sGain, 0.04, 1400); },
   type()   { const t = AU.ctx.currentTime; osc('square', 1300, t, 0.015, AU.sGain, 0.02); },
 };
-function sfx(name) { if (AU.ctx && AU.on) try { SFX[name](); } catch (e) {} }
+function sfx(name) { if (AU.ctx && AU.ctx.state === 'running' && AU.on) try { SFX[name](); } catch (e) {} }
