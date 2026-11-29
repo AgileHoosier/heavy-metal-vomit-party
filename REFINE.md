@@ -34,6 +34,16 @@ On the red worktree: 20/20 regression tests fail, each on its own finding's asse
 
 ---
 
+### R22 — REFINED → VERIFIED by breaker (t7), 22/22 `test:regress`
+- **Test**: `R22 killing a TV mid-zap cuts its beam and lets the rescued guest walk off`
+- **Red**: fails with `dead TV is still firing its beam`. With that assertion removed, it also fails with `rescued guest vanished after 0 frames`, so both halves of the finding are covered. **Here**: passes. All four suites pass (`test:regress` 22/22).
+- **Review of the change** (`src/game.js`):
+  - **Beam filter** (`!b.tv || b.tv.on`): it runs at the end of `updatePlay`, after `updateBlobs` and `updateSnots` have hit TVs, so the beam is gone on the same frame the TV dies. Storm/smite beams (`src/game.js:605`) have no `tv` field and are untouched. `resetLevel` already clears `beams`, and nothing turns a TV back on mid-level, so a linked beam can't come back.
+  - **`d.t = 0` on rescue**: `d.t` is only read by the zap fallback (`d.t > 170`, which can't happen once `d.tv` is null), the despawn timer (`d.t > 150`) and the dialogue window in `drawDazed` (`10 < d.t < 80`). Resetting it gives the rescued guest the full walk-off and dialogue, as intended. The R5 dialogue seed is a separate field and isn't affected.
+  - Nothing missed nearby: a TV that is hit but not destroyed keeps its beam, which is correct. A guest who finishes the zap is turned back as before.
+
+---
+
 ## Backfill (already VERIFIED by the breaker; recorded here, not handed back)
 
 | ID | Status | Test | Fails on red with |

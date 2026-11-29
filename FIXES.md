@@ -2,7 +2,7 @@
 
 Branch: `fix/review-fixes`  
 Build: `node build.mjs` (`index.html` rebuilt after all source changes)  
-Verification: `npm test`, `npm run test:regress`, `npm run test:demo`, `npm run test:remix`, and targeted repro checks for R1–R21 + CR1–CR4 all passing.
+Verification: `npm test`, `npm run test:regress`, `npm run test:demo`, `npm run test:remix`, and targeted repro checks for R1–R22 + CR1–CR4 all passing.
 
 ---
 
@@ -118,6 +118,10 @@ Verification: `npm test`, `npm run test:regress`, `npm run test:demo`, `npm run 
 ### R21 — FIXED
 - **Change**: In `src/audio.js`, padded `rep(s, n)` with surrounding spaces (`' ' + Array(n).fill(s).join(' ') + ' '`) so concatenating `rep(...)` into note strings can never glue adjacent tokens together, and added the missing leading spaces after `rep(...)` in all five stage `lead` channels (`stage`, `party`, `upstairs`, `attic`, `roof`) for consistency with the drum tracks.
 - **Verification**: Audited all 11 songs in `SONGS`: 0 invalid tokens, all 5 stage `lead` channels now parse to exact 128 steps matching `s.len === 128`, and every opening solo note (`B4` at step 48 in `stage`, `A4` at step 48 in `party`, `D5`/`C5`/`B4` at step 64 in `upstairs`/`attic`/`roof`) lands on its downbeat with exact pitch and sustain length.
+
+### R22 — FIXED
+- **Change**: In `src/game.js`, tagged TV zap beams with `tv: d.tv` (`updateDazed`), filtered `beams` with `(!b.tv || b.tv.on)` (`updatePlay`) so destroying or turning off a TV immediately cuts off its lightning beam without affecting storm beams, and reset `d.t = 0` alongside `d.tv = null; d.zap = 0;` when a dazed guest's TV goes off so rescued guests with `d.t > 150` walk away cleanly, deliver their dialogue, and fade out naturally.
+- **Verification**: Destroying B1 TV #0 with a puke blob mid-zap (`d.t = 171`) clears the TV beam on frame 0 while preserving an active storm beam; on the next tick `d.tv === null`, `d.zap === 0`, `d.t === 0`, and the rescued guest walks away for 150 frames before despawning naturally.
 
 ---
 

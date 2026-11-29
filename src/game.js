@@ -651,7 +651,7 @@ function updatePlay() {
   updatePickups(); updateTrash(); updateTVs(); updateParts();
   for (const p of puddles) p.life--; puddles = puddles.filter(p => p.life > 0);
   updateToys(); if (comboT > 0 && --comboT === 0) combo = 0;
-  for (const b of beams) b.life--; beams = beams.filter(b => b.life > 0);
+  for (const b of beams) b.life--; beams = beams.filter(b => b.life > 0 && (!b.tv || b.tv.on));
   if (gag.t > 0) gag.t--;
   if (doorOpen && P.x + P.w > DOOR_X + 14 && P.onGround) {
     clearBonus = P.hearts * 1000 + 2000 + (P.record ? 3000 : 0) + tvs.filter(t => !t.on).length * 500;
@@ -911,13 +911,13 @@ function updatePusher(e) {
 function updateDazed() {
   for (const d of dazed) {
     d.t++;
-    if (d.tv && !d.tv.on) { d.tv = null; d.zap = 0; d.face = P.x < d.x ? 1 : -1; }
+    if (d.tv && !d.tv.on) { d.tv = null; d.zap = 0; d.t = 0; d.face = P.x < d.x ? 1 : -1; }
     if (d.tv) {
       const tx = d.tv.x + 16 - 6;
       d.face = tx > d.x ? 1 : -1;
       d.vx = Math.abs(tx - d.x) > 4 ? d.face * 0.5 : 0;
       if (Math.abs(tx - d.x) <= 4 || d.t > 170) {
-        if (!d.zap) { d.zap = 1; beams.push({ x0:d.tv.x + 16, y0:d.tv.y + 14, x1:d.x + 6, y1:d.y + 8, life:40 }); sfx('zap'); }
+        if (!d.zap) { d.zap = 1; beams.push({ x0:d.tv.x + 16, y0:d.tv.y + 14, x1:d.x + 6, y1:d.y + 8, life:40, tv:d.tv }); sfx('zap'); }
         if (++d.zap > 40) {
           d.gone = true;
           const e = makeEnemy(d.type, d.x); e.y = d.y; e.face = P.x < d.x ? -1 : 1; e.cd = 60; enemies.push(e);

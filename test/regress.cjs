@@ -315,6 +315,29 @@ const tests = {
       assert.ok(s && Math.abs(s.f - hz(n)) < 0.01 && s.len === len, `${k} lead step ${i} should be ${n} for ${len} steps, got ${s ? JSON.stringify(s) : 'a rest'}`);
     }
   },
+
+  'R22 killing a TV mid-zap cuts its beam and lets the rescued guest walk off'() {
+    G.goto('b1', { seed:1, pick:[0, 0, 0] });
+    const ti = G.tvs.findIndex(t => t.on), tv = G.tvs[ti];
+    peek(`enemies.length = 0; spawns.forEach(s => s.done = true); beams.length = 0; dazed.length = 0;
+      dazed.push({ type:'pusher', x:${tv.x + 110}, y:${GROUND - 32}, w:12, h:32, vx:0, vy:0, face:-1, t:170, tv:tvs[${ti}], onGround:true, anim:0, seed:1 });`);
+    G.P.x = tv.x - 40; G.P.y = GROUND - G.P.h;
+    G.P.inv = 999; step();
+    assert.ok(G.dazed[0] && G.dazed[0].zap > 0 && peek('beams.length') === 1, 'setup: TV started zapping the guest');
+    tv.hp = 1; peek(`hitTVs({ x:${tv.x + 10}, y:${tv.y + 10}, w:8, h:8 })`);
+    assert.strictEqual(tv.on, false, 'setup: TV destroyed');
+    G.P.inv = 999; step();
+    assert.strictEqual(peek('beams.filter(b => b.x0 === ' + (tv.x + 16) + ').length'), 0, 'dead TV is still firing its beam');
+    let alive = 0, lines = 0;
+    for (let i = 0; i < 120; i++) {
+      G.P.inv = 999; step();
+      if (!G.dazed.length) break;
+      alive++;
+      if (drawn(() => peek('drawDazed(dazed[0], cam)')).length) lines++;
+    }
+    assert.ok(alive >= 100, `rescued guest vanished after ${alive} frames`);
+    assert.ok(lines > 0, 'rescued guest never showed a dazed line');
+  },
 };
 
 const only = process.argv.slice(2);
