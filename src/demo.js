@@ -45,7 +45,6 @@ function makeDemo() {
     const wall = solid(tileT(atx, footRow)) || solid(tileT(atx, footRow - 1));
     let pit = false;
     for (const d of [4, 12]) if (!hasFloor(Math.floor((P.x + P.w + d) / T), footRow + 1)) pit = true;
-    // at a ledge the drop carries you forward, so look where you'd land
     const t1 = tileT(Math.floor((P.x + P.w + 4) / T), footRow + 1);
     if (!pit && !solid(t1) && t1 !== 3) for (let d = 12; d <= 64; d += 8) if (!hasFloor(Math.floor((P.x + P.w + d) / T), footRow + 1)) pit = true;
     if (P.onGround && pit) jump(18);
@@ -79,7 +78,7 @@ function makeDemo() {
     }
   }
   return function tick() {
-    if (hitStop > 0 && state === 'play') return k;   // the game is frozen for a beat: hold the same buttons
+    if (hitStop > 0 && state === 'play') return k;
     f++; for (const a of ACTS) k[a] = 0;
     if (cool > 0) cool--;
     if (state !== lastState) { wait = 0; lastState = state; }

@@ -1353,7 +1353,7 @@ const BROADCASTS = { b1:BROADCAST, f1:BROADCAST_F1, f2:BROADCAST_F2, f3:BROADCAS
 const GAMEOVER = [
   { art:sceneGameOver, song:'glory', text:'"SON, THAT WASN\'T PUKE. THAT WAS SIN LEAVING YOUR BODY. CONTINUE? CALL NOW."' },
 ];
-function runScenes(list, done, isOver) {
+function runScenes(list, done) {
   sceneList = list; sceneIdx = 0; afterScene = done; state = 'scene'; stateT = 0; syncFloorBadges();
   if (list[0].song) playSong(list[0].song);
 }
@@ -1485,7 +1485,7 @@ function render() {
   }
 }
 
-let last = 0, acc = 0, running = false;
+let last = 0, acc = 0;
 const STEP = 1000 / 60;
 function loop(ts) {
   if (!last) last = ts;
@@ -1498,11 +1498,10 @@ document.addEventListener('visibilitychange', () => {
     if (state === 'play') { state = 'pause'; pauseIdx = 0; }
     auSuspend();
   } else {
-    auResume(state === 'pause');   // back on the pause menu: sounds on, music still held
+    auResume(state === 'pause');
   }
 });
 function boot() {
-  if (running) return; running = true;
   setSound(AU.on); resetLevel(false); syncFloorBadges(); requestAnimationFrame(loop);
 }
 boot();

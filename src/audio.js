@@ -1,10 +1,9 @@
 const AU = { ctx:null, on:true, paused:false, song:null, step:0, next:0, pending:null, onEnd:null };
-// pause menu: hold the music but keep the context running, so menu sounds play live
 function auHold() { AU.paused = true; }
 function auSuspend() { AU.paused = true; if (AU.ctx && AU.ctx.state === 'running') AU.ctx.suspend().catch(() => {}); }
 function auResume(keepHold) { if (!keepHold) AU.paused = false; if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume().catch(() => {}); }
 function auInit() {
-  if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
+  if (AU.ctx) { auResume(true); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   let c; try { c = new AC(); } catch (e) { return; }
