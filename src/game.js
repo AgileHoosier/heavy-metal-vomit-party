@@ -84,12 +84,17 @@ const KEYMAP = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right'
   KeyZ:'jump', KeyK:'jump', Space:'jump', KeyX:'fire', KeyJ:'fire', KeyC:'snot', KeyI:'snot', KeyV:'fart', KeyL:'fart', Enter:'start', KeyP:'start', Escape:'start' };
 const keysDown = new Set();
 const syncKbd = a => { kbd[a] = 0; for (const c of keysDown) if (KEYMAP[c] === a) { kbd[a] = 1; break; } };
+const btnKey = e => e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter');
+const modKey = e => e.ctrlKey || e.metaKey || e.altKey;
 addEventListener('keydown', e => {
-  if (e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
+  if (modKey(e) || btnKey(e)) return;
   if (e.code === 'KeyM') { if (e.repeat) return; auInit(); setSound(!AU.on); return; }
   const a = KEYMAP[e.code]; if (a) { e.preventDefault(); if (e.repeat && !keysDown.has(e.code)) return; keysDown.add(e.code); kbd[a] = 1; auInit(); }
 });
-addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a) { keysDown.delete(e.code); syncKbd(a); e.preventDefault(); } });
+addEventListener('keyup', e => {
+  const a = KEYMAP[e.code];
+  if (a) { const was = keysDown.delete(e.code); syncKbd(a); if (was && !modKey(e) && !btnKey(e)) e.preventDefault(); }
+});
 addEventListener('blur', () => { keysDown.clear(); screenTouches.clear(); for (const a of ACTS) kbd[a] = touch[a] = 0; });
 function pollInput() {
   const gp = {};
@@ -512,7 +517,8 @@ function burst(x, y, n, colors, spd = 1.6, g = 0.15) {
   }
 }
 function staticPuff(x, y) { for (let i = 0; i < 18; i++) parts.push({ x:x + (Math.random() - 0.5) * 14, y:y + (Math.random() - 0.5) * 20, vx:(Math.random() - 0.5) * 0.6, vy:-0.3 - Math.random() * 0.6, life:20 + Math.random() * 20, c:Math.random() < 0.5 ? '#ffffff' : '#9aa0b8', g:0, sq:true }); }
-function nearestTV(x, maxD) { let best = null, bd = maxD; for (const t of tvs) { if (!t.on) continue; const d = Math.abs(t.x + 16 - x); if (d < bd) { bd = d; best = t; } } return best; }
+const tvActive = t => t.on && (!camLock || t.x + t.w > ARENA_X);
+function nearestTV(x, maxD) { let best = null, bd = maxD; for (const t of tvs) { if (!tvActive(t)) continue; const d = Math.abs(t.x + 16 - x); if (d < bd) { bd = d; best = t; } } return best; }
 function hurt(srcX, bite) {
   if (P.inv > 0 || state !== 'play') return;
   P.hearts--; sfx(bite ? 'bite' : 'hurt'); shake = 6;
@@ -562,11 +568,13 @@ function update() {
       if (stateT === 40) respawn();
       if (stateT > 70) { state = 'play'; stateT = 0; playSong(camLock ? L.bossSong || 'boss' : L.song); }
       break;
-    case 'dying':
+    case 'dying': {
       P.vy += 0.22; P.y += P.vy; updateParts();
       if (stateT === 60) playSong('over');
-      if (stateT > 150) { saveHi(); runScenes(GAMEOVER, () => { score = cpIndex > 0 ? cpScore : floorScore; resetLevel(cpIndex > 0); toFloorCard(); }); }
+      const overDone = !AU.on || !AU.ctx || AU.ctx.state !== 'running' || AU.paused || AU.song !== SONGS.over || AU.step >= 21;
+      if ((stateT > 150 && overDone) || stateT > 290) { saveHi(); runScenes(GAMEOVER, () => { score = cpIndex > 0 ? cpScore : floorScore; resetLevel(cpIndex > 0); toFloorCard(); }); }
       break;
+    }
     case 'tally':
       updateParts();
       if (stateT > 40 && tally < clearBonus) {
@@ -627,8 +635,10 @@ function updatePlay() {
   if (L.wind) updateWeather();
   if (!camLock && P.x > LOCK_X) {
     camLock = true; smite = null; wind = 0; boss.state = 'intro'; boss.t = 0; playSong(L.bossSong || 'boss');
-    enemies = enemies.filter(e => e.x > ARENA_X - 40);
-    dazed = dazed.filter(d => d.x > ARENA_X - 40);
+    enemies = enemies.filter(e => e.x >= ARENA_X);
+    dazed = dazed.filter(d => d.x >= ARENA_X);
+    for (const d of dazed) if (d.tv && !tvActive(d.tv)) { d.tv = null; d.zap = 0; d.t = 0; d.face = P.x < d.x ? 1 : -1; }
+    beams = beams.filter(b => !b.tv || tvActive(b.tv));
   }
   if (camLock) { cam += (ARENA_X - cam) * 0.1; if (Math.abs(cam - ARENA_X) < 0.5) cam = ARENA_X; }
   else { cam += ((P.x - 140 + P.face * 24) - cam) * 0.12; cam = Math.max(0, Math.min(cam, COLS * T - W)); }
@@ -651,7 +661,7 @@ function updatePlay() {
   updatePickups(); updateTrash(); updateTVs(); updateParts();
   for (const p of puddles) p.life--; puddles = puddles.filter(p => p.life > 0);
   updateToys(); if (comboT > 0 && --comboT === 0) combo = 0;
-  for (const b of beams) b.life--; beams = beams.filter(b => b.life > 0 && (!b.tv || b.tv.on));
+  for (const b of beams) b.life--; beams = beams.filter(b => b.life > 0 && (!b.tv || tvActive(b.tv)));
   if (gag.t > 0) gag.t--;
   if (doorOpen && P.x + P.w > DOOR_X + 14 && P.onGround) {
     clearBonus = P.hearts * 1000 + 2000 + (P.record ? 3000 : 0) + tvs.filter(t => !t.on).length * 500;
@@ -911,7 +921,7 @@ function updatePusher(e) {
 function updateDazed() {
   for (const d of dazed) {
     d.t++;
-    if (d.tv && !d.tv.on) { d.tv = null; d.zap = 0; d.t = 0; d.face = P.x < d.x ? 1 : -1; }
+    if (d.tv && !tvActive(d.tv)) { d.tv = null; d.zap = 0; d.t = 0; d.face = P.x < d.x ? 1 : -1; }
     if (d.tv) {
       const tx = d.tv.x + 16 - 6;
       d.face = tx > d.x ? 1 : -1;
@@ -926,7 +936,8 @@ function updateDazed() {
       }
     } else d.vx = d.face * 0.55;
     moveBody(d);
-    if (d.hitWall) d.face = -d.face;
+    if (camLock && d.x < ARENA_X + 2) { d.x = ARENA_X + 2; d.vx = Math.max(0, d.vx); d.hitWall = -1; }
+    if (d.hitWall) d.face = -d.hitWall;
     d.anim += Math.abs(d.vx) * 0.09;
     if ((!d.tv && d.t > 150) || d.y > H + 20) d.gone = true;
   }
