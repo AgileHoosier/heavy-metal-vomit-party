@@ -21,7 +21,7 @@ On the red worktree: 20/20 regression tests fail, each on its own finding's asse
 
 ---
 
-### R21 — REFINED
+### R21 — REFINED → VERIFIED by breaker (t7), 21/21 `test:regress`
 - **Test**: `R21 song channels stay loop-aligned and stage solos open on the downbeat`
 - **Red**: fails with `stage.lead has 127 steps in a 128-step song` (and the same for party, upstairs, attic and roof). **Here**: passes. All four suites pass (`test:regress` 21/21).
 - **What it checks**:
