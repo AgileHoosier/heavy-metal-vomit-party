@@ -59,7 +59,7 @@ Puke an Undead enough and it **purges**: the sweater vest flies off and a confus
 
 When the Undead bite you, it's the **Tithe Bite**: you lose a heart, and up to $50 of your score floats off as dollar signs toward the nearest TV.
 
-Fall into a pit and you lose a heart, then come back on the last solid ground you stood on. Lose all three hearts and you restart the floor.
+Fall into a pit and you lose a heart, then come back on the last solid ground you stood on. Lose all three hearts and you continue from the last lava lamp checkpoint you lit (or the start of the floor).
 
 ### Power-ups
 

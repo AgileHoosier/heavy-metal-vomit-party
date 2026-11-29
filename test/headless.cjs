@@ -1,4 +1,3 @@
-// Loads index.html's game script into Node with a real canvas, so tests can step frames and save screenshots.
 const fs = require('fs'), path = require('path');
 const { createCanvas } = require('@napi-rs/canvas');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -13,5 +12,5 @@ global.requestAnimationFrame = () => {}; global.navigator = {}; global.location 
 eval(js);
 const G = window.__HMVP;
 const step = (keys = {}) => { for (const k in G.kbd) G.kbd[k] = keys[k] ? 1 : 0; G.update(); };
-const save = name => { fs.mkdirSync(path.join(__dirname, 'shots'), { recursive:true }); fs.writeFileSync(path.join(__dirname, 'shots', name + '.png'), game.toBuffer('image/png')); };
-module.exports = { G, step, save };
+const save = name => { G.render(); fs.mkdirSync(path.join(__dirname, 'shots'), { recursive:true }); fs.writeFileSync(path.join(__dirname, 'shots', name + '.png'), game.toBuffer('image/png')); };
+module.exports = { G, step, save, game };
