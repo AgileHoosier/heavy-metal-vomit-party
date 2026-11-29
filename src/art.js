@@ -40,7 +40,6 @@ function paint(w, h, fn, outline = OUT) {
         for (let xx = -hw; xx <= hw; xx++) set(cx + xx, cy + yy, col);
       }
     },
-    recolor(from, to) { const a = rgbOf(from), b = rgbOf(to); for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] === a[0] && d[i + 1] === a[1] && d[i + 2] === a[2]) { d[i] = b[0]; d[i + 1] = b[1]; d[i + 2] = b[2]; } },
   };
   fn(g);
   if (outline) {

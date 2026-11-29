@@ -577,7 +577,6 @@ function drawTiles(cx) {
         rect(x, y + 4, T, 12, (tx & 1) ? '#c02838' : '#3048c0'); rect(x, y + 4, T, 2, '#ffd850'); rect(x + 6, y + 9, 4, 4, '#ffd850');
         if (tx & 1) { const up = Math.round(Math.abs(Math.sin(frame * 0.08)) * 6); ctx.strokeStyle = '#c8c4d4'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 4; k++) ctx.lineTo(x + (k % 2 ? 2 : -2), y + 4 - k * (2 + up / 4)); ctx.stroke(); disc(x, y - 6 - up, 4, '#f8f0f0'); rect(x - 1, y - 7 - up, 1, 1, '#140b1a'); rect(x + 1, y - 7 - up, 1, 1, '#140b1a'); rect(x - 1, y - 4 - up, 3, 1, '#c02838'); rect(x - 2, y - 12 - up, 5, 3, '#ff60c0'); }
       }
-      if (roof && t === 4 && below !== 4 && frame % 12 === tx % 12) parts.push({ x:tx * T + 8, y:y - 2, vx:0.3 + wind * 0.8, vy:-0.5, life:60, c:'#4a4458', g:-0.003 });
       continue;
     }
     if (L.theme === 'upstairs') {
@@ -702,7 +701,7 @@ function drawGag(cx) {
   }
   if (gag.kind === 'phone') {
     const ring = !gag.done && (frame % 120) < 24;
-    ctx.drawImage(PHONE, x + (ring ? ((frame >> 1) & 1) : 0), y + (gag.done && gag.t > 0 ? 0 : 0));
+    ctx.drawImage(PHONE, x + (ring ? ((frame >> 1) & 1) : 0), y + 6);
     if (ring) text('RING!', x + 11, y - 10, '#ffd850', { align:'center', shadow:'#000' });
     if (gag.done && gag.t > 0) {
       text('P.U.R.E. HOTLINE:', x + 11, y - 42, '#a8a4b8', { align:'center', shadow:'#000' });
@@ -789,7 +788,6 @@ function drawPhono(cx) {
   if (B.state === 'gone') {
     rect(x + 4, GROUND - 24, 64, 24, '#4a2a14'); rect(x + 4, GROUND - 24, 64, 2, '#7a4a28'); rect(x + 20, GROUND - 30, 30, 6, '#3a2010');
     ctx.save(); ctx.translate(x - 4, GROUND - 6); ctx.rotate(-0.3); rect(0, -6, 30, 12, '#8a6a30'); ctx.restore();
-    if (frame % 10 === 0) parts.push({ x:B.x + 30 + Math.random() * 10, y:GROUND - 26, vx:0, vy:-0.6, life:50, c:'#4a4458', g:-0.003 });
     return;
   }
   if (B.state === 'dying' && (frame & 2)) return;
@@ -1423,7 +1421,7 @@ function drawTitle() {
   drawHeli(hx, hy);
   text('HEAVY METAL', 160, 8, '#ffffff', { align:'center', scale:2, bands:CHROME, shadow:'#a01828' });
   text('VOMIT PARTY', 160, 28, '#c8ff3c', { align:'center', scale:3, bands:SLIME, shadow:'#000' });
-  for (const d of DRIPS) { d.len += d.sp; if (d.len > 18) d.len = 0; rect(d.x, 52, 2, Math.floor(d.len), '#58a010'); if (d.len > 2) rect(d.x - 1, 52 + Math.floor(d.len), 4, 3, '#a8e030'); }
+  for (const d of DRIPS) { const len = Math.floor((d.len + frame * d.sp) % 18); rect(d.x, 52, 2, len, '#58a010'); if (len > 2) rect(d.x - 1, 52 + len, 4, 3, '#a8e030'); }
   if ((frame >> 5) & 1 || frame < 30) text('PRESS START', 160, 222, '#ffffff', { align:'center', shadow:'#000' });
   text('HI ' + pad6(hiscore), 6, 232, '#6a6478');
   rect(64, 204, 192, 13, '#09060f'); rect(64, 204, 192, 1, '#3a2850'); rect(64, 216, 192, 1, '#3a2850');

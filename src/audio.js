@@ -269,11 +269,11 @@ function sched() {
   }
 }
 function playSong(name, onEnd) {
-  if (!AU.ctx) { if (onEnd) setTimeout(onEnd, 1800); else AU.pending = { name }; return; }
+  if (!AU.ctx || (onEnd && AU.ctx.state !== 'running')) { AU.song = null; AU.onEnd = null; if (onEnd) setTimeout(onEnd, 1800); else AU.pending = { name }; return; }
   if (AU.song === SONGS[name] && SONGS[name].loop) return;
   AU.song = SONGS[name]; AU.step = 0; AU.next = AU.ctx.currentTime + 0.05; AU.onEnd = onEnd || null;
 }
-function stopSong() { AU.song = null; AU.pending = null; }
+function stopSong() { AU.song = null; AU.pending = null; AU.onEnd = null; }
 const SFX = {
   jump()   { const t = AU.ctx.currentTime; osc('square', 240, t, 0.12, AU.sGain, 0.06, 560); },
   puke()   { const t = AU.ctx.currentTime; osc('sawtooth', 190, t, 0.22, AU.sGain, 0.07, 60); noiseHit(AU.sGain, t, 0.24, 0.3, 'bandpass', 1300, 260, 1.5); },
