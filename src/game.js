@@ -595,7 +595,7 @@ function updateWeather() {
     }
   }
   if (flashT > 0) flashT--;
-  for (let tx = Math.floor(cam / T), end = tx + W / T + 1; tx <= end; tx++) if (frame % 12 === tx % 12) for (let ty = 1; ty < ROWS; ty++) if (tileT(tx, ty) === 4 && tileT(tx, ty + 1) !== 4) parts.push({ x:tx * T + 8, y:ty * T - 2, vx:0.3 + wind * 0.8, vy:-0.5, life:60, c:'#4a4458', g:-0.003 });
+  for (let tx = Math.floor(cam / T), end = tx + W / T + 1; tx <= end; tx++) if (frame % 12 === tx % 12) for (let ty = 1; ty < ROWS; ty++) if (tileT(tx, ty) === 4 && tileT(tx, ty - 1) !== 4) parts.push({ x:tx * T + 8, y:ty * T - 2, vx:0.3 + wind * 0.8, vy:-0.5, life:60, c:'#4a4458', g:-0.003 });
   windT = (windT + 1) % 480;
   if (windT === 300) windDir = Math.random() < 0.5 ? -1 : 1;
   wind = !camLock && windT >= 360 ? windDir * 0.6 * Math.sin((windT - 360) / 120 * Math.PI) : 0;
