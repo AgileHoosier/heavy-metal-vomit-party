@@ -1,6 +1,3 @@
-/* =========================================================
-   ART: 16-bit procedural pixel painter + every sprite
-   ========================================================= */
 const W = 320, H = 240, T = 16, HUD = 24;
 const OUT = '#140b1a';
 
@@ -16,7 +13,6 @@ function rgbOf(h) {
   const n = parseInt(h.slice(1), 16);
   return (_rgb[h] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]);
 }
-// Paint into an offscreen canvas pixel by pixel, then trace a 1px dark outline around the silhouette.
 function paint(w, h, fn, outline = OUT) {
   const [c, x] = canvasOf(w, h);
   const img = x.createImageData(w, h), d = img.data;
@@ -68,7 +64,6 @@ function tintC(src, col, a) {
 const pair = c => [c, flipC(c)];
 const pick = (pr, face) => face > 0 ? pr[0] : pr[1];
 
-/* ---------- humanoid rig (facing right, 30x40, feet on row 38) ---------- */
 function humanoid(S, P) {
   return paint(30, 40, g => {
     const bob = P.bob || 0, lean = P.lean || 0;
@@ -99,14 +94,11 @@ function humanoid(S, P) {
       if (S.wristband && sleeve !== S.vest) g.px(Math.round((mid[0] + hand[0]) / 2) + 1, Math.round((mid[1] + hand[1]) / 2) + 1, '#d8d8e0');
     };
 
-    // back arm + back leg (shaded)
     leg(hipB, fB, S.pantsS, [S.shoeS, S.shoeS2 || OUT], S.skinS, false);
     arm([tx + 3, shY + 1], hB, S.sleeveS, S.skinS, S.sleeves !== false);
 
-    // big hair / mullet volume behind the head
     if (S.hair === 'big') { g.ell(hx + 3, headTop + 4, 8, 7, S.hairS); g.ell(hx + 3, headTop + 3, 7, 6, S.hairC); for (let i = 0; i < 5; i++) g.px(hx - 3 + i * 3, headTop - 1 + (i % 2) * 2, S.hairH); }
     if (S.hair === 'mullet') { g.rect(hx - 3, headTop + 2, 6, 13, S.hairS); g.rect(hx - 2, headTop + 2, 4, 12, S.hairC); g.px(hx - 1, headTop + 9, S.hairH); }
-    // long hair falls behind the shoulders
     if (S.hair === 'long' && !P.hairFwd) {
       const sw = P.sway || 0;
       g.rect(hx - 3, headTop + 2, 6, 13, S.hairS);
@@ -115,7 +107,6 @@ function humanoid(S, P) {
       g.px(hx - 1, headTop + 5, S.hairH); g.px(hx, headTop + 8, S.hairH); g.px(hx - 2 + sw, headTop + 13, S.hairH);
     }
 
-    // torso
     g.rect(tx, shY, 10, 11, S.shirt);
     g.rect(tx, shY, 2, 11, S.shirtS);
     g.rect(tx + 1, shY - 1, 8, 1, S.shirt);
@@ -130,11 +121,9 @@ function humanoid(S, P) {
       g.rect(tx + 7, shY + 1, 2, 9, S.tie || '#c82830');
       g.px(tx + 7, shY + 1, '#8a1018');
     }
-    // belt
     g.rect(tx, shY + 11, 10, 2, S.belt || '#2a1a12');
     g.px(tx + 7, shY + 11, '#e8c048');
 
-    // front leg, front arm
     leg(hipF, fF, S.pants, [S.shoe, S.shoeS], S.skin, S.rips);
     if (S.robe) { g.rect(tx - 1, shY + 11, 12, 9, S.shirt); g.rect(tx - 1, shY + 11, 2, 9, S.shirtS); g.rect(tx + 7, shY + 11, 1, 9, S.shirtS); g.rect(tx - 1, shY + 11, 12, 1, S.robe); }
     if (S.holding === 'pamphlets') g.rect(hF[0] - 1, hF[1] - 5, 5, 6, '#f4f0e0'), g.rect(hF[0] - 1, hF[1] - 5, 5, 1, '#e0b040');
@@ -146,18 +135,15 @@ function humanoid(S, P) {
     if (S.holding === 'clipboard') { g.rect(hF[0] - 2, hF[1] - 8, 7, 9, '#8a5428'); g.rect(hF[0] - 1, hF[1] - 6, 5, 6, '#f8f4e4'); g.rect(hF[0], hF[1] - 9, 3, 2, '#c8c4d4'); g.px(hF[0], hF[1] - 4, '#c02030'); g.px(hF[0] + 2, hF[1] - 2, '#c02030'); }
     arm([tx + 7, shY + 1], hF, S.sleeve, S.skin, S.sleeves !== false);
 
-    // neck + head
     g.rect(hx + 3, headTop + 9, 3, 3, S.skinS);
     g.rect(hx, headTop + 1, 9, 9, S.skin);
     g.px(hx, headTop + 1, null); g.px(hx + 8, headTop + 9, null);
     g.rect(hx, headTop + 2, 2, 7, S.skinS);
-    g.rect(hx + 4, headTop + 9, 4, 1, S.skin);           // jaw
-    g.px(hx + 9, headTop + 5, S.skin);                   // nose
-    g.px(hx + 3, headTop + 5, S.skinS); g.px(hx + 3, headTop + 6, S.skinS);  // ear
-    // eyes
+    g.rect(hx + 4, headTop + 9, 4, 1, S.skin);
+    g.px(hx + 9, headTop + 5, S.skin);
+    g.px(hx + 3, headTop + 5, S.skinS); g.px(hx + 3, headTop + 6, S.skinS);
     if (S.glow) { g.rect(hx + 6, headTop + 4, 2, 1, S.glow); g.px(hx + 8, headTop + 4, S.glow); }
     else { g.px(hx + 6, headTop + 4, OUT); g.px(hx + 6, headTop + 5, OUT); g.px(hx + 7, headTop + 3, S.brow || S.hairC); g.px(hx + 6, headTop + 3, S.brow || S.hairC); }
-    // mouth
     if (P.mouth === 'puke') {
       g.rect(hx + 6, headTop + 7, 4, 2, '#7a1828');
       g.rect(hx + 8, headTop + 7, 4, 2, '#8ad020'); g.px(hx + 11, headTop + 9, '#c8f040'); g.px(hx + 10, headTop + 9, '#5aa018');
@@ -170,7 +156,6 @@ function humanoid(S, P) {
     if (S.headband) { g.rect(hx - 1, headTop + 1, 10, 2, S.headband); g.px(hx + 2, headTop + 1, '#ffffff'); }
     if (S.glasses) { g.rect(hx + 5, headTop + 3, 4, 3, '#202838'); g.rect(hx + 6, headTop + 4, 2, 1, S.glow || '#a8d8f8'); }
 
-    // hair on top
     if (S.hair === 'long') {
       if (P.hairFwd) {
         g.rect(hx - 1, headTop - 1, 11, 4, S.hairC);
@@ -206,7 +191,6 @@ function humanoid(S, P) {
   });
 }
 
-/* ---------- pose library ---------- */
 function runPose(p, extra = {}) {
   const s = Math.sin(p * Math.PI * 2), c = Math.cos(p * Math.PI * 2);
   return Object.assign({
@@ -218,7 +202,6 @@ function runPose(p, extra = {}) {
 }
 const IDLE = (b) => ({ footF:[18, 38], footB:[12, 38], handF:[19, 25 + b], handB:[12, 25 + b], bob:b });
 
-/* ---------- character specs ---------- */
 const HERO_S = {
   skin:'#f2c49a', skinS:'#c98d63', hair:'long', hairC:'#5e3519', hairS:'#3b1f0d', hairH:'#93592a',
   shirt:'#1e1a28', shirtS:'#0f0c17', sleeve:'#1e1a28', sleeveS:'#0f0c17', logo:'#9ae030',
@@ -261,7 +244,6 @@ function buildSet(S) {
   return set;
 }
 const HERO = buildSet(HERO_S);
-// Party Punch glow version of every hero frame
 function tintSet(set, col, a) {
   const out = {};
   for (const k in set) {
@@ -297,7 +279,6 @@ const PUSHER = enemySet(PUSHER_S, 'pusher');
 const ROXY = pair(humanoid(ROXY_S, Object.assign(IDLE(0), { handF:[22, 12], mouth:'open' })));
 const ROXY_DRAG = pair(humanoid(ROXY_S, { footF:[22, 36], footB:[16, 38], handF:[27, 14], handB:[10, 12], lean:3, mouth:'open' }));
 
-/* ---------- rat ---------- */
 function ratFrame(f) {
   return paint(24, 13, g => {
     g.line(1, 9, 5, 8 - f, '#e898a8', 1); g.px(0, 10, '#e898a8');
@@ -311,16 +292,13 @@ function ratFrame(f) {
 const RAT = [pair(ratFrame(0)), pair(ratFrame(1))];
 const RAT_W = RAT.map(p => [tintC(p[0], '#ffffff', 0.85), tintC(p[1], '#ffffff', 0.85)]);
 
-/* ---------- the Possessed Drummer (front view, behind his kit) ---------- */
 function drummer(up, purged) {
   const sk = purged ? '#f0c8a0' : '#c6d3bd', skS = purged ? '#c8946a' : '#93a88e';
   return paint(40, 34, g => {
     const cx = 20;
-    // big hair
     g.ell(cx, 9, 13, 10, '#c89838'); g.ell(cx, 8, 11, 8, '#e8bc58');
     for (let i = 0; i < 6; i++) g.px(cx - 9 + i * 3, 3 + (i % 2), '#fff0a0');
     g.rect(cx - 13, 10, 4, 12, '#c89838'); g.rect(cx + 10, 10, 4, 12, '#c89838');
-    // face
     if (purged) {
       g.rect(cx - 5, 9, 10, 9, sk); g.rect(cx - 5, 9, 10, 2, '#e8bc58');
       g.rect(cx - 3, 13, 2, 1, OUT); g.rect(cx + 2, 13, 2, 1, OUT); g.rect(cx - 1, 16, 3, 1, skS);
@@ -330,7 +308,6 @@ function drummer(up, purged) {
       g.rect(cx - 4, 10, 3, 1, '#c8ff3c'); g.rect(cx + 2, 10, 3, 1, '#c8ff3c');
       g.rect(cx - 3, 14, 7, 1, '#5a1020'); g.px(cx - 2, 15, '#ffffff'); g.px(cx + 2, 15, '#ffffff');
     }
-    // torso: bare arms, sweater vest + tie
     const ty = 18;
     g.rect(cx - 7, ty, 14, 14, sk);
     if (!purged) {
@@ -338,7 +315,6 @@ function drummer(up, purged) {
       for (let k = 0; k < 3; k++) { g.px(cx - 2, ty + 4 + k * 4, '#f0d040'); g.px(cx + 3, ty + 4 + k * 4, '#f0d040'); }
       g.rect(cx - 2, ty, 4, 3, '#eeeef4'); g.rect(cx - 1, ty + 1, 2, 11, '#d02838');
     } else { g.rect(cx - 7, ty, 14, 14, '#1e1a28'); g.px(cx, ty + 5, '#9ae030'); }
-    // arms
     const stick = '#f0d890';
     if (purged) {
       g.line(cx - 7, ty + 2, cx - 12, ty + 12, sk, 3); g.line(cx + 7, ty + 2, cx + 12, ty + 12, sk, 3);
@@ -354,9 +330,7 @@ function drummer(up, purged) {
 const DRUM_UP = drummer(true), DRUM_DN = drummer(false), DRUM_PURGED = drummer(false, true);
 const DRUM_UP_W = tintC(DRUM_UP, '#ffffff', 0.85), DRUM_DN_W = tintC(DRUM_DN, '#ffffff', 0.85);
 
-/* ---------- Rev. Dewey Dollarson ---------- */
 function dewey(size) {
-  // size: 'big' (64x60, cutscenes) or 'small' (20x15, TV screens)
   if (size === 'small') {
     return paint(20, 15, g => {
       g.ell(10, 4, 6, 4, '#2a1a10'); g.ell(11, 2, 5, 2, '#3a2418'); g.px(13, 1, '#fff'); g.px(12, 1, '#c8b8a0');
@@ -366,32 +340,26 @@ function dewey(size) {
     }, null);
   }
   return paint(64, 60, g => {
-    // white suit shoulders
     g.ell(32, 58, 28, 12, '#f2f2f8'); g.ell(32, 60, 26, 10, '#d8d8e4');
     g.rect(27, 46, 10, 14, '#f8f0f0'); g.line(32, 47, 32, 59, '#c02030', 3); g.rect(30, 46, 5, 3, '#a01828');
     g.line(26, 47, 20, 59, '#c8c8d8', 2); g.line(38, 47, 44, 59, '#c8c8d8', 2);
     g.rect(15, 52, 4, 3, '#f0c000'); g.px(16, 52, '#fff8c0');
-    // neck + face
     g.rect(27, 38, 10, 9, '#d8a07a');
     g.ell(32, 30, 12, 13, '#f0c098'); g.ell(29, 30, 9, 12, '#f0c098'); g.rect(20, 24, 3, 14, '#c88a64');
     g.ell(20, 31, 2, 3, '#d8a07a'); g.ell(44, 31, 2, 3, '#d8a07a');
-    // the pompadour that never moves
     g.ell(33, 15, 15, 9, '#2a1a10'); g.ell(35, 10, 13, 7, '#3a2418'); g.ell(38, 7, 9, 4, '#4a3020');
     g.rect(19, 15, 4, 10, '#2a1a10'); g.rect(42, 15, 4, 10, '#2a1a10');
     g.line(30, 6, 42, 5, '#ffffff', 1); g.line(28, 9, 34, 8, '#c8b8a0', 1);
-    // eyes, brows, tears
     g.rect(25, 27, 4, 2, '#ffffff'); g.rect(36, 27, 4, 2, '#ffffff'); g.px(27, 27, OUT); g.px(38, 27, OUT); g.px(27, 28, OUT); g.px(38, 28, OUT);
     g.line(24, 24, 29, 25, '#2a1a10', 1); g.line(35, 25, 40, 24, '#2a1a10', 1);
     g.px(25, 30, '#80c8ff'); g.px(25, 31, '#80c8ff'); g.px(24, 33, '#80c8ff');
     g.rect(31, 29, 2, 6, '#e0a07a'); g.px(33, 34, '#c88a64');
-    // the smile, with one gold tooth
     g.rect(26, 37, 13, 4, '#7a1828'); g.rect(26, 37, 13, 2, '#ffffff'); g.px(35, 37, '#f0c000'); g.px(35, 38, '#f0c000');
     g.px(25, 36, '#c88a64'); g.px(39, 36, '#c88a64');
   });
 }
 const DEWEY_BIG = dewey('big'), DEWEY_SMALL = dewey('small');
 
-/* ---------- objects ---------- */
 const TV_BODY = paint(32, 28, g => {
   g.line(10, 6, 4, 0, '#a8a8b8', 1); g.line(20, 6, 27, 0, '#a8a8b8', 1); g.px(4, 0, '#e8e8f0'); g.px(27, 0, '#e8e8f0');
   g.rect(13, 4, 6, 3, '#3a3a48');
@@ -440,7 +408,6 @@ const FLYV = paint(30, 10, g => {
   g.rect(25, 3, 4, 4, '#2a2030'); g.px(26, 3, '#d8d8e0');
 });
 
-/* ---------- tiles ---------- */
 const TILE = { top:[], fill:[] };
 for (let v = 0; v < 4; v++) {
   const r = rng(91 + v * 17);
@@ -473,7 +440,6 @@ TILE.crate = paint(16, 16, g => {
   g.rect(1, 7, 14, 1, '#6a4018');
 }, null);
 
-// back wall: 16-bit brick with per-brick tone, banded lighting baked in
 const WALL = paint(96, 184, g => {
   const r = rng(5);
   const tones = ['#5a2018', '#682620', '#4e1a14', '#61231c'];
@@ -489,16 +455,12 @@ const WALL = paint(96, 184, g => {
     }
   }
 }, null);
-// darken the wall in bands toward the ceiling and floor
 {
   const x = WALL.getContext('2d');
   const bands = [[0, 10, 0.55], [10, 20, 0.4], [20, 34, 0.25], [34, 50, 0.12], [150, 166, 0.12], [166, 184, 0.3]];
   for (const [a, b, al] of bands) { x.fillStyle = `rgba(16,4,20,${al})`; x.fillRect(0, a, 96, b - a); }
 }
 
-/* =========================================================
-   FLOOR 1F: THE PARTY — new cast, objects, tiles, walls
-   ========================================================= */
 const AEROBIC_S = {
   skin:'#c6d3bd', skinS:'#93a88e', glow:'#c8ff3c', fangs:true, hair:'big', hairC:'#f0c050', hairS:'#b8862a', hairH:'#fff0a0', headband:'#ff3c90',
   shirt:'#28c0b8', shirtS:'#188880', sleeves:false, sleeve:'#28c0b8', sleeveS:'#188880',
@@ -536,7 +498,6 @@ function airgSet(S) {
 }
 const AEROBIC = aerobicSet(AEROBIC_S);
 const AIRG = airgSet(AIRG_S);
-// the Concerned Mom: drawn on the same rig, then doubled for boss size
 function x2(src) { const [c, x] = canvasOf(src.width * 2, src.height * 2); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height); return c; }
 const momPose = {
   idle:[IDLE(0), IDLE(1)].map(p => Object.assign(p, { handF:[21, 20] })),
@@ -575,7 +536,6 @@ const FRAME_DEWEY = paint(30, 36, g => {
   g.rect(0, 0, 30, 36, '#c89838'); g.rect(1, 1, 28, 34, '#e8c060'); g.rect(3, 3, 24, 30, '#3a2878');
 }, null);
 
-// house floor tiles
 function tileSet(top, fill) { return { top, fill }; }
 const HOUSE = {};
 {
@@ -592,7 +552,6 @@ const HOUSE = {};
                   paint(16, 16, g => { g.rect(0, 0, 16, 16, '#5a2068'); g.rect(0, 0, 16, 1, '#7a3a88'); g.rect(2, 12, 2, 4, '#3a1a10'); g.rect(12, 12, 2, 4, '#3a1a10'); }, null)];
   HOUSE.table = paint(16, 16, g => { g.rect(0, 0, 16, 4, '#7a4420'); g.rect(0, 0, 16, 1, '#c08048'); g.rect(0, 3, 16, 1, '#4a2410'); }, null);
 }
-// house walls (100% parallax: interior rooms)
 const KITCHEN_WALL = paint(64, 184, g => {
   g.rect(0, 0, 64, 184, '#e8d8a8');
   for (let y = 0; y < 70; y += 10) for (let x = 0; x < 64; x += 16) { g.rect(x + 7, y, 2, 6, '#d06838'); g.px(x + 6, y + 2, '#d06838'); g.px(x + 9, y + 2, '#d06838'); g.px(x + 15, y + 5, '#88a048'); }
@@ -612,9 +571,6 @@ const DEN_WALL = paint(64, 184, g => {
   for (let x = 0; x < 64; x += 16) { g.rect(x, 123, 16, 61, '#3a1018'); g.rect(x + 2, 126, 12, 55, '#4a1820'); }
 }, null);
 
-/* =========================================================
-   FLOOR 2F: THE BEDROOMS — sheet ghosts, the Youth Pastor, upstairs tiles + walls
-   ========================================================= */
 function sheetFrame(f) {
   return paint(18, 24, g => {
     g.ell(9, 7, 7, 7, '#f4f4fa'); g.rect(2, 7, 15, 11, '#f4f4fa'); g.rect(2, 7, 3, 11, '#c8c8dc'); g.ell(5, 5, 2, 2, '#ffffff');
@@ -657,7 +613,6 @@ const PASTOR = {
 PASTOR.flash = pair(tintC(PASTOR.idle[0][0], '#ffffff', 0.85));
 const PASTOR_PURGED = pair(x2(humanoid(Object.assign(unpossessed(PASTOR_S, '#f0c8a0', '#c8946a'), { holding:null, cross:null }), { footF:[17, 38], footB:[12, 38], handF:[20, 30], handB:[11, 30], headDx:-1, headDy:1 })));
 
-// upstairs floor tiles
 {
   const r = rng(303), shagTop = (base, lo, hi, edge) => paint(16, 16, g => { g.rect(0, 0, 16, 16, base); for (let i = 0; i < 40; i++) g.px(r() * 16, r() * 16, r() < 0.5 ? hi : lo); g.rect(0, 0, 16, 1, edge); for (let x = 0; x < 16; x += 2) g.px(x, 1, hi); }, null);
   const under = HOUSE.lino.fill;
@@ -669,7 +624,6 @@ const PASTOR_PURGED = pair(x2(humanoid(Object.assign(unpossessed(PASTOR_S, '#f0c
   HOUSE.chest = [paint(16, 16, g => { g.rect(0, 0, 16, 16, '#f070a8'); g.rect(0, 0, 16, 3, '#ffa0c8'); g.rect(0, 0, 16, 1, '#ffd0e4'); g.rect(0, 3, 16, 1, '#b84078'); g.ell(8, 9, 3, 3, '#ffffff'); g.px(8, 9, '#f8d040'); g.rect(1, 14, 14, 1, '#b84078'); }, null),
                  paint(16, 16, g => { g.rect(0, 0, 16, 16, '#d85890'); g.rect(1, 1, 14, 14, '#f070a8'); }, null)];
 }
-// upstairs walls (100% parallax)
 const HALL_WALL = paint(64, 184, g => {
   for (let x = 0; x < 64; x += 8) { g.rect(x, 0, 8, 100, (x / 8) % 2 ? '#c8c098' : '#d8d0a8'); g.rect(x + 4, 0, 1, 100, '#b8b088'); }
   for (let y = 12; y < 100; y += 24) for (let x = 4; x < 64; x += 16) { g.px(x, y, '#8a9858'); g.px(x - 1, y + 1, '#8a9858'); g.px(x + 1, y + 1, '#8a9858'); g.px(x, y + 2, '#b85868'); }
@@ -697,11 +651,7 @@ const MASTER_WALL = paint(64, 184, g => {
   g.rect(0, 130, 64, 3, '#c8a040'); for (let x = 0; x < 64; x += 16) { g.rect(x, 133, 16, 51, '#1a1e48'); g.rect(x + 2, 136, 12, 45, '#22285a'); }
 }, null);
 
-/* =========================================================
-   FLOOR 3F: THE ATTIC  +  ROOF — dolls, the cat, the Glory One, attic + roof tiles
-   ========================================================= */
 function dollFrame(pose) {
-  // pose: 0 sitting, 1/2 running
   return paint(16, 20, g => {
     const by = pose ? 0 : 3;
     g.ell(8, 5 + by, 5, 5, '#f8ecec'); g.rect(4, 4 + by, 9, 6, '#f8ecec');
@@ -726,7 +676,6 @@ const DICEBOX = paint(24, 20, g => {
   g.ell(16, 4, 4, 4, '#e83860'); g.ell(15, 3, 2, 2, '#ff88a8'); g.px(16, 4, '#ffffff');
 });
 const ROXY_FREE = pair(humanoid(ROXY_S, { footF:[19, 38], footB:[11, 38], handF:[23, 6], handB:[7, 6], mouth:'open' }));
-// the Glory One: white ministry helicopter, gold trim, the Reverend in the open door
 const HELI = (() => {
   const body = (dent) => paint(96, 46, g => {
     g.rect(44, 0, 6, 6, '#5a5468'); g.rect(42, 4, 10, 2, '#8a8698');
@@ -741,7 +690,6 @@ const HELI = (() => {
 })();
 HELI.flash = pair(tintC(HELI.ok[0], '#ffffff', 0.85));
 
-// attic tiles
 {
   const r = rng(515);
   HOUSE.plank = tileSet(paint(16, 16, g => { g.rect(0, 0, 16, 16, '#6a4628'); g.rect(0, 0, 16, 1, '#a87848'); g.rect(0, 1, 16, 1, '#8a5a32'); for (let i = 0; i < 6; i++) g.px(r() * 16, 2 + r() * 3, '#4a2e18'); g.rect(7, 0, 1, 5, '#3a2210'); g.rect(0, 5, 16, 1, '#3a2210'); g.rect(0, 6, 16, 10, '#f090a8'); for (let i = 0; i < 26; i++) g.px(r() * 16, 6 + r() * 10, r() < 0.5 ? '#d87090' : '#ffb0c8'); }, null),
@@ -749,7 +697,6 @@ HELI.flash = pair(tintC(HELI.ok[0], '#ffffff', 0.85));
   HOUSE.box = [paint(16, 16, g => { g.rect(0, 0, 16, 16, '#b8864a'); g.rect(0, 0, 16, 2, '#d8a868'); g.rect(7, 0, 2, 16, '#e0c088'); g.rect(0, 15, 16, 1, '#7a5428'); g.rect(0, 0, 1, 16, '#7a5428'); g.px(3, 6, '#5a3418'); g.px(4, 6, '#5a3418'); g.px(11, 9, '#5a3418'); }, null),
                paint(16, 16, g => { g.rect(0, 0, 16, 16, '#a87840'); g.rect(0, 0, 16, 1, '#7a5428'); g.rect(0, 0, 1, 16, '#7a5428'); g.rect(2, 5, 12, 5, '#f4f0e0'); g.rect(3, 7, 10, 1, '#c02838'); }, null)];
   HOUSE.beam = paint(16, 16, g => { g.rect(0, 0, 16, 5, '#7a5030'); g.rect(0, 0, 16, 1, '#b08050'); g.rect(0, 4, 16, 1, '#3a2210'); g.px(5, 2, '#4a2e18'); g.px(12, 1, '#4a2e18'); g.px(14, 3, '#c8c4d4'); }, null);
-  // roof tiles
   HOUSE.shingle = tileSet(paint(16, 16, g => { g.rect(0, 0, 16, 16, '#3a3448'); g.rect(0, 0, 16, 2, '#6a6480'); for (let y = 2; y < 16; y += 5) for (let x = (y % 2) * 4 - 4; x < 16; x += 8) { g.rect(x, y, 7, 4, '#4a4458'); g.rect(x, y + 4, 7, 1, '#24202e'); } g.rect(0, 0, 16, 1, '#9a94b0'); }, null),
                           paint(16, 16, g => { g.rect(0, 0, 16, 16, '#2a2436'); for (let y = 0; y < 16; y += 5) for (let x = (y % 2) * 4 - 4; x < 16; x += 8) { g.rect(x, y, 7, 4, '#3a3448'); g.rect(x, y + 4, 7, 1, '#1a1622'); } }, null));
   HOUSE.chimney = [paint(16, 16, g => { g.rect(0, 0, 16, 16, '#8a3a28'); g.rect(0, 0, 16, 3, '#a8a4b8'); g.rect(0, 0, 16, 1, '#e0dcf0'); for (let y = 3; y < 16; y += 4) for (let x = (y % 8 ? 0 : 4) - 4; x < 16; x += 8) { g.rect(x, y, 7, 3, '#9a4a30'); } }, null),

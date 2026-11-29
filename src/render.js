@@ -1,6 +1,3 @@
-/* =========================================================
-   RENDER
-   ========================================================= */
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 function disc(cx, cy, r, c) { ctx.fillStyle = c; for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy)); ctx.fillRect(Math.round(cx) - hw, Math.round(cy) + dy, hw * 2 + 1, 1); } }
 function bands(x, y, w, h, cols) { const n = cols.length; for (let i = 0; i < n; i++) rect(x, y + Math.floor(h * i / n), w, Math.ceil(h / n) + 1, cols[i]); }
@@ -8,7 +5,6 @@ let lights = [];
 const pair_SNOT = pair(SNOT);
 const light = (x, y, r, c, a = 0.22) => lights.push({ x, y, r, c, a });
 
-/* ---------- lighting: darkness with banded light pools, plus colored glow ---------- */
 const [LM, lmx] = canvasOf(W, H);
 function drawLighting(dark = 0.6) {
   lmx.globalCompositeOperation = 'source-over';
@@ -22,7 +18,6 @@ function drawLighting(dark = 0.6) {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
-/* ---------- wall decor (parallax 0.6) ---------- */
 const WALL_DECOR = [
   { t:'banner', x:110, y:52, str:'VOMITRON', c:'#ff70c0' }, { t:'window', x:250 }, { t:'penta', x:360, y:70 },
   { t:'goat', x:460, y:58 }, { t:'graffiti', x:540, y:128, str:'HAIL PUKE', c:'#c8ff3c' }, { t:'poster', x:640, i:2 },
@@ -94,7 +89,6 @@ const HOUSE_CFG = {
 function drawHouseWall(cx) {
   const cfg = HOUSE_CFG[L.id], x0 = Math.floor(cx / 64) * 64;
   for (let wx = x0; wx < cx + W + 64; wx += 64) ctx.drawImage(cfg.walls.find(w => wx < w[0])[1], wx - cx, HUD);
-  // crown molding + ceiling
   rect(0, HUD, W, 6, cfg.molding[0]); rect(0, HUD + 6, W, 2, cfg.molding[1]); rect(0, HUD + 8, W, 1, cfg.molding[2]);
   for (const dx of cfg.doorways || []) {
     const x = dx - cx; if (x < -40 || x > W + 40) continue;
@@ -187,13 +181,11 @@ function drawHouseWall(cx) {
         }
         break;
       case 'starword': {
-        // the glow stars on the ceiling spell it out, if you look
         ctx.globalAlpha = (frame >> 5) & 1 ? 0.5 : 0.35; text('VOMITRON', x, 44, '#c8ffb0'); ctx.globalAlpha = 1; break;
       }
       case 'roundwin':
         disc(x, 80, 20, '#5a3a20'); disc(x, 80, 17, '#0e1440'); rect(x - 17, 79, 34, 2, '#5a3a20'); rect(x - 1, 63, 2, 34, '#5a3a20');
         rect(x + 6, 70, 2, 2, '#f4ecd0'); rect(x - 9, 86, 1, 1, '#ffffff');
-        // moonbeam with dust motes drifting through it
         ctx.globalAlpha = 0.07; ctx.fillStyle = '#c0d0ff'; ctx.beginPath(); ctx.moveTo(x - 14, 90); ctx.lineTo(x + 14, 90); ctx.lineTo(x + 60, GROUND); ctx.lineTo(x + 10, GROUND); ctx.fill(); ctx.globalAlpha = 1;
         for (let k = 0; k < 9; k++) { const t = (frame * 0.2 + k * 37) % 100, mx = x + 4 + t * 0.45 + Math.sin((frame + k * 50) * 0.02) * 6, my = 96 + t * 1.05; rect(mx + (my - 96) * 0.25, my, 1, 1, '#e8e4ff'); }
         light(x, 80, 40, '#4060d0', 0.16); break;
@@ -207,11 +199,9 @@ function drawHouseWall(cx) {
       }
     }
   }
-  // ceiling light fixtures
   for (const fx of cfg.fixtures) {
     const x = fx - cx; if (x < -80 || x > W + 80) continue;
     if (cfg.bulbs) {
-      // bare bulbs on pull chains; some flicker
       const dead = DARK.some(([a, b]) => fx >= a * T - 60 && fx <= b * T + 60);
       const sw = Math.round(Math.sin(frame * 0.03 + fx) * 2), on = !dead && ((fx % 7 !== 3) || Math.random() > 0.08);
       rect(x, HUD + 9, 1, 26, '#5a5468'); rect(x - 3 + sw, HUD + 35, 7, 3, '#8a8698'); rect(x - 2 + sw, HUD + 38, 5, 6, on ? '#fff0b0' : '#5a5040'); rect(x + 4 + sw, HUD + 38, 1, 12, '#c8c4d4');
@@ -229,14 +219,11 @@ function drawRoofSky(cx) {
   bands(0, HUD, W, GROUND - HUD, ['#0a0820', '#100c2c', '#181238', '#221844', '#2c1c4c', '#3a2250']);
   for (const [sx, sy] of SKY_STARS) { const x = ((sx - cx * 0.05) % 640 + 640) % 640; if (x < W && ((frame >> 5) + sx) % 9) rect(x, sy, 1, 1, '#8a88b0'); }
   const mx = 250 - cx * 0.04; disc(mx, HUD + 38, 15, '#e8e0c8'); disc(mx - 4, HUD + 34, 3, '#c8c0a8');
-  // storm clouds drift over the moon
   for (let i = 0; i < 6; i++) { const x = ((i * 90 - frame * 0.15 - cx * 0.1) % 540 + 540) % 540 - 100, y = HUD + 18 + (i % 3) * 14; ctx.globalAlpha = 0.85; disc(x, y, 18, '#1a1430'); disc(x + 20, y + 4, 14, '#1a1430'); disc(x - 18, y + 6, 12, '#1a1430'); ctx.globalAlpha = 1; }
-  // the Glory broadcast tower on the horizon
   const tx = 60 - cx * 0.08;
   ctx.strokeStyle = '#2a2040'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tx - 14, GROUND - 40); ctx.lineTo(tx, HUD + 30); ctx.lineTo(tx + 14, GROUND - 40); ctx.stroke();
   for (let y = HUD + 40; y < GROUND - 40; y += 12) { const hw = (y - HUD - 30) * 0.17; rect(tx - hw, y, hw * 2, 1, '#2a2040'); }
   if ((frame >> 5) & 1) { rect(tx - 1, HUD + 28, 3, 3, '#ff3030'); light(tx, HUD + 29, 14, '#ff3030', 0.4); }
-  // suburb skyline with every TV tuned to the Reverend
   for (const h of SUBURB) {
     const x = ((h.x - cx * 0.25) % 1536 + 1536) % 1536 - 80; if (x < -70 || x > W + 10) continue;
     const top = GROUND - 26 - h.h;
@@ -244,7 +231,6 @@ function drawRoofSky(cx) {
     if (h.roof) { ctx.fillStyle = '#120c22'; ctx.beginPath(); ctx.moveTo(x - 4, top); ctx.lineTo(x + h.w / 2, top - 12); ctx.lineTo(x + h.w + 4, top); ctx.fill(); }
     for (let k = 0; k < 2; k++) { const wx = x + 6 + k * (h.w - 16), lit = ((frame >> 4) + h.x + k) % 13 > 1; rect(wx, top + 8, 8, 7, lit ? '#3a5cd0' : '#5a7cf0'); if (lit) light(wx + 4, top + 11, 12, '#4060ff', 0.2); }
   }
-  // the neighbors came out to watch, with signs
   ctx.globalAlpha = 0.72;
   for (let i = 0; i < 6; i++) {
     const nx = ((i * 260 + 120 - cx * 0.4) % 1560 + 1560) % 1560 - 100; if (nx < -60 || nx > W + 20) continue;
@@ -254,7 +240,6 @@ function drawRoofSky(cx) {
     const sign = seedPick(SIGNS, i), sw = sign.length * 8 + 4; rect(nx + 10 - sw / 2, ny - 28 - b, sw, 11, '#bfb8ac'); text(sign, nx + 10, ny - 26 - b, '#3a1a2a', { align:'center' });
   }
   ctx.globalAlpha = 1;
-  // a news van's searchlight sweeping the sky
   const bx = ((900 - cx * 0.3) % 1800 + 1800) % 1800 - 300, ang = Math.sin(frame * 0.012) * 0.5;
   if (bx > -120 && bx < W + 120) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.08; ctx.fillStyle = '#fff0c0'; ctx.beginPath(); ctx.moveTo(bx, GROUND - 26); ctx.lineTo(bx + Math.sin(ang) * 300 - 30, HUD); ctx.lineTo(bx + Math.sin(ang) * 300 + 30, HUD); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   bands(0, GROUND - 26, W, 26, ['#0c0818', '#08060f']);
@@ -298,7 +283,6 @@ function drawBasementWall(cx) {
       case 'guitar': rect(x + 8, d.y - 3, 1, 3, '#a8a8b8'); rect(x + 20, d.y - 3, 1, 3, '#a8a8b8'); ctx.drawImage(FLYV, x, d.y); break;
     }
   }
-  // the crowd behind the stage, still moshing to a show that already ended
   for (let i = 0; i < 22; i++) {
     const hx = Math.round(1380 + i * 22 - wx), beat = ((frame >> 3) + i * 3) % 4 < 2 ? 3 : 0;
     if (hx < -20 || hx > W + 20) continue;
@@ -306,7 +290,6 @@ function drawBasementWall(cx) {
     if (i % 3 === 0) { rect(hx - 9, 156 - beat * 2, 2, 10, '#0e0812'); rect(hx + 7, 156 - beat * 2, 2, 10, '#0e0812'); }
     if (i % 4 === 1) rect(hx - 2, 166 - beat, 4, 1, '#c8ff3c');
   }
-  // ceiling joists, pipe, string lights (parallax 1)
   rect(0, HUD, W, 14, '#24140c'); rect(0, HUD + 13, W, 1, '#140a06');
   const jo = cx % 56; for (let x = -jo; x < W; x += 56) { rect(x, HUD, 8, 14, '#5a3418'); rect(x, HUD, 8, 1, '#8a5428'); rect(x + 7, HUD, 1, 14, '#2a1408'); }
   rect(0, HUD + 9, W, 4, '#7a7486'); rect(0, HUD + 9, W, 1, '#c8c4d4'); rect(0, HUD + 13, W, 1, '#3a3646');
@@ -323,7 +306,6 @@ function drawBasementWall(cx) {
   }
 }
 
-/* ---------- floor props (parallax 1) ---------- */
 const PROPS_B1 = [
   { t:'bathdoor', x:4 }, { t:'merch', x:1960 }, { t:'bulb', x:60 }, { t:'washer', x:110 }, { t:'dryer', x:144 }, { t:'heater', x:290 },
   { t:'couch', x:430 }, { t:'candles', x:500 }, { t:'bulb', x:560 }, { t:'boxes', x:600 }, { t:'candles', x:760, y:160 },
@@ -438,7 +420,6 @@ function drawProps(cx) {
         for (let i = 0; i < 5; i++) rect(x + 4, GROUND - 10 - i * 10, 32, 2, '#3a2a30');
         text(d.label || 'B1', x + 20, GROUND - 66, '#80c8ff', { align:'center', shadow:'#000' }); break;
       case 'mannequins':
-        // a shelf of mannequin heads; their eyes follow you
         rect(x, GROUND - 58, 70, 3, '#5a3418'); rect(x + 4, GROUND - 55, 3, 55, '#3a2210'); rect(x + 63, GROUND - 55, 3, 55, '#3a2210');
         for (let k = 0; k < 3; k++) { const hx = x + 12 + k * 22, look = Math.sign(P.x + 6 - (hx + cx)); disc(hx, GROUND - 68, 8, '#d8c8b8'); rect(hx - 4, GROUND - 61, 8, 3, '#c8b8a8'); rect(hx - 4 + look, GROUND - 70, 2, 2, '#140b1a'); rect(hx + 2 + look, GROUND - 70, 2, 2, '#140b1a'); if (k === 1) rect(hx - 5, GROUND - 77, 10, 3, '#5a3418'); }
         break;
@@ -593,7 +574,6 @@ function drawTiles(cx) {
       else if (t === 3) ctx.drawImage(roof ? HOUSE.grate : HOUSE.beam, x, y);
       else if (t === 4) ctx.drawImage(roof ? HOUSE.chimney[below === 4 ? 1 : 0] : TILE.crate, x, y);
       else if (t === 7) {
-        // jack-in-the-box: a crank box with a clown on a spring
         rect(x, y + 4, T, 12, (tx & 1) ? '#c02838' : '#3048c0'); rect(x, y + 4, T, 2, '#ffd850'); rect(x + 6, y + 9, 4, 4, '#ffd850');
         if (tx & 1) { const up = Math.round(Math.abs(Math.sin(frame * 0.08)) * 6); ctx.strokeStyle = '#c8c4d4'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 4; k++) ctx.lineTo(x + (k % 2 ? 2 : -2), y + 4 - k * (2 + up / 4)); ctx.stroke(); disc(x, y - 6 - up, 4, '#f8f0f0'); rect(x - 1, y - 7 - up, 1, 1, '#140b1a'); rect(x + 1, y - 7 - up, 1, 1, '#140b1a'); rect(x - 1, y - 4 - up, 3, 1, '#c02838'); rect(x - 2, y - 12 - up, 5, 3, '#ff60c0'); }
       }
@@ -622,7 +602,6 @@ function drawTiles(cx) {
     else if (t === 3) ctx.drawImage(TILE.shelf, x, y);
     else if (t === 4) ctx.drawImage(TILE.crate, x, y);
   }
-  // pit mouths: a dark void instead of flat black
   for (let tx = c0; tx <= c1; tx++) if (tx >= 0 && tx < COLS && tileT(tx, 13) === 0) rect(tx * T - cx, GROUND, T, H - GROUND, '#06020a');
 }
 function drawTrash(cx) {
@@ -663,7 +642,6 @@ function drawTV(tv, cx) {
     ctx.globalAlpha = 0.25; for (let r = 0; r < sh; r += 2) rect(sx, sy + r, sw, 1, '#000'); ctx.globalAlpha = 1;
   }
   light(x + 14, y + 16, 50 + (frame % 9 < 3 ? 6 : 0), '#4070ff', 0.26);
-  // now and then the Reverend talks through the set
   const ph = (frame + tv.x * 3) % 420;
   if (ph < 80) {
     const say = seedPick(TV_SLOGANS, Math.floor((frame + tv.x * 3) / 420) + (tv.x | 0)), bw = say.length * 8 + 6;
@@ -758,7 +736,6 @@ function drawDoor(cx) {
   const x = DOOR_X - cx, y = GROUND - 56;
   if (x > W + 4) return;
   if (L.id === 'rf') {
-    // Roxy, tied to the base of the broadcast mast
     if (!doorOpen) {
       ctx.drawImage(pick(ROXY, -1), Math.round(x + 2), GROUND - 40);
       for (let i = 0; i < 3; i++) rect(x + 8, GROUND - 26 + i * 6, 18, 1, '#c8a878');
@@ -817,12 +794,10 @@ function drawPhono(cx) {
   }
   if (B.state === 'dying' && (frame & 2)) return;
   const fl = B.flash > 0 && (B.flash & 2), wood = fl ? '#ffffff' : '#6a3a1a', woodH = fl ? '#ffffff' : '#9a5a2a';
-  // horn: a flared brass bell rising up and to the left
   const hx = x - 22, hy = GROUND - 120, sing = B.state === 'backmask' ? Math.sin(frame * 0.6) * 2 : 0;
   ctx.strokeStyle = fl ? '#ffffff' : '#a87820'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(x + 20, y - 8); ctx.quadraticCurveTo(x + 6, hy + 30, hx + 10, hy + 12); ctx.stroke();
   disc(hx, hy, 24 + sing, fl ? '#ffffff' : '#c89838'); disc(hx - 3, hy, 19 + sing, '#e8c060'); disc(hx - 6, hy, 13 + sing, '#3a2010'); disc(hx - 8, hy, 7, '#140808');
   if (B.state === 'backmask') light(hx - 6, hy, 40, '#c8ff3c', 0.4);
-  // cabinet with a speaker-grille face
   rect(x, y, 72, 64, wood); rect(x, y, 72, 3, woodH); rect(x + 70, y, 2, 64, '#3a2010');
   rect(x + 8, y + 14, 56, 36, '#2a1608');
   for (let i = 0; i < 56; i += 4) rect(x + 8 + i, y + 14, 2, 36, '#4a2a10');
@@ -831,11 +806,9 @@ function drawPhono(cx) {
   for (let i = 0; i < 6; i++) rect(x + 24 + i * 4, y + 38, 2, 3, '#f4f0e0');
   light(x + 36, y + 26, 30, glare, 0.3);
   rect(x + 4, y + 56, 8, 8, '#3a2010'); rect(x + 60, y + 56, 8, 8, '#3a2010');
-  // platter + spinning record
   rect(x + 4, y - 6, 60, 6, '#8a8698'); rect(x + 4, y - 6, 60, 1, '#c8c4d4');
   ctx.fillStyle = '#141018'; ctx.beginPath(); ctx.ellipse(x + 34, y - 9, 26, 4, 0, 0, 7); ctx.fill();
   rect(x + 31, y - 10, 6, 2, '#9ae030'); rect(x + 34 + Math.round(Math.cos(frame * 0.3) * 18), y - 10, 2, 1, '#6a6080');
-  // tonearm
   if (B.arm) {
     const px0 = x + 62, py0 = y - 8, ax = Math.round(B.arm.x - cx), ay = Math.round(B.arm.y);
     rect(px0 - 4, py0 - 6, 8, 8, '#c8c4d4');
@@ -851,7 +824,6 @@ function drawGloryOne(cx) {
   if (B.state === 'dying' && (frame & 4)) return;
   const fl = B.flash > 0 && (B.flash & 2);
   const img = fl ? pick(HELI.flash, B.face) : pick(B.phase === 2 ? HELI.hurt : HELI.ok, B.face);
-  // spotlight
   if (B.spot) {
     const S = B.spot, sx = Math.round(S.x - cx), hot = S.lock > 0;
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = S.fire > 0 ? 0.6 : hot ? ((frame & 4) ? 0.3 : 0.16) : 0.14;
@@ -863,10 +835,8 @@ function drawGloryOne(cx) {
   }
   ctx.save(); ctx.translate(x, y); ctx.rotate(B.tilt);
   ctx.drawImage(img, -48, -24);
-  // rotor
   const rw = 52 - ((frame >> 1) & 1) * 30;
   rect(-rw - 2, -26, rw * 2, 2, (frame & 1) ? '#c8c4d4' : '#6a6478');
-  // the Reverend in the door
   ctx.drawImage(DEWEY_SMALL, 0, 0, 20, 15, B.face > 0 ? -16 : -4, -10, 20, 15);
   ctx.restore();
   rect(x - 40 * B.face - 1, y - 6, 3, 3, (frame >> 3) & 1 ? '#ff3030' : '#601010');
@@ -957,16 +927,13 @@ function drawKit(cx) {
     if (B.flash > 0 && (B.flash & 2)) img = B.arms ? DRUM_UP_W : DRUM_DN_W;
     if (!(B.state === 'dying' && (frame & 2))) ctx.drawImage(img, Math.round(B.x - cx), B.y + (B.state === 'dying' ? (frame & 1) : 0));
   } else ctx.drawImage(DRUM_PURGED, Math.round(B.x - cx), B.y + 10);
-  // stands + cymbals
   rect(kx - 52, 146, 1, GROUND - 146, '#8a8698'); rect(kx + 52, 142, 1, GROUND - 142, '#8a8698');
   const sh = B.state === 'crash' && B.t < 40 ? (frame & 2 ? 1 : 0) : 0, cc = B.crashFlash > 0 ? '#ffffff' : '#ffc030';
   rect(kx - 66, 146 + sh, 28, 2, cc); rect(kx - 63, 148 + sh, 22, 1, '#a87010'); rect(kx - 54, 144 + sh, 4, 2, cc);
   rect(kx + 38, 142 - sh, 28, 2, cc); rect(kx + 41, 144 - sh, 22, 1, '#a87010'); rect(kx + 50, 140 - sh, 4, 2, cc);
   if (B.crashFlash > 0) light(kx, 150, 90, '#ffffff', 0.4);
-  // snare + floor tom
   rect(kx - 42, 182, 18, 9, '#c8c4d4'); rect(kx - 42, 182, 18, 2, '#ffffff'); rect(kx - 34, 191, 1, 17, '#8a8698');
   rect(kx + 24, 184, 18, 22, '#a01828'); rect(kx + 24, 184, 18, 2, '#ffffff'); rect(kx + 24, 186, 18, 1, '#c8c4d4'); rect(kx + 24, 204, 18, 1, '#c8c4d4'); rect(kx + 24, 184, 2, 22, '#d02838');
-  // bass drum with the show's logo painted over the band's
   disc(kx, 186, 22, '#c8c4d4'); disc(kx, 186, 20, '#7a1020'); disc(kx, 186, 17, '#f4f0e8');
   for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; rect(kx + Math.round(Math.cos(a) * 12), 186 + Math.round(Math.sin(a) * 12), 2, 2, '#ffd850'); }
   disc(kx, 186, 9, '#ffd850'); disc(kx, 186, 7, '#fff0b0');
@@ -1006,7 +973,6 @@ function drawHumanoidEntity(set, e, cx, white) {
   } else ctx.drawImage(im, x, y);
   if (white && !(e.mode === 'walk')) { ctx.globalAlpha = 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(im, x, y); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
   if (e.mode === 'dizzy') for (let i = 0; i < 3; i++) { const a = frame * 0.15 + i * 2.1; rect(x + 15 + Math.cos(a) * 8, y + 1 + Math.sin(a) * 2, 2, 2, i ? '#ffd850' : '#ffffff'); }
-  // undead eyes glow in the dark
   if (!e.slip) light(x + 15 + e.face * 4, y + 9, 10, '#c8ff3c', 0.35);
 }
 function drawEnemy(e, cx) {
@@ -1181,7 +1147,6 @@ function drawPlayScene() {
   }
 }
 
-/* ---------- cutscene art ---------- */
 function bigTV(cx, cy, w, h, inner) {
   rect(cx - w / 2 - 8, cy - h / 2 - 8, w + 16, h + 20, '#6a3a18'); rect(cx - w / 2 - 8, cy - h / 2 - 8, w + 16, 3, '#a86438');
   rect(cx - w / 2 - 8, cy + h / 2 + 9, w + 16, 3, '#3a1c08');
@@ -1416,7 +1381,6 @@ function drawScene() {
   if (sceneList === INTRO) text('START: SKIP', 12, 226, '#5a5468');
 }
 
-/* ---------- title ---------- */
 const STARS = Array.from({ length:70 }, (_, i) => { const r = rng(i * 97 + 3); return [Math.floor(r() * W), Math.floor(r() * 150), Math.floor(r() * 60)]; });
 const DRIPS = Array.from({ length:14 }, (_, i) => ({ x:30 + i * 19 + (i % 3) * 4, len:Math.random() * 14, sp:0.05 + Math.random() * 0.12 }));
 function drawHouse(t) {
@@ -1521,9 +1485,6 @@ function render() {
   }
 }
 
-/* =========================================================
-   LOOP
-   ========================================================= */
 let last = 0, acc = 0, running = false;
 const STEP = 1000 / 60;
 function loop(ts) {

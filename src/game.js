@@ -1,12 +1,8 @@
-/* =========================================================
-   CORE
-   ========================================================= */
 const screenEl = document.getElementById('screen');
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
-/* ---------- text (Press Start 2P when loaded, crisp built-in 8x8 pixel font offline/headless; bounded per-glyph cache) ---------- */
 const BMP_FONT = {
   ' ':[0,0,0,0,0,0,0], '!':[0x18,0x18,0x18,0x18,0x18,0x00,0x18], '"':[0x66,0x66,0x24,0x00,0x00,0x00,0x00],
   '#':[0x24,0x7e,0x24,0x24,0x7e,0x24,0x00], '$':[0x18,0x3e,0x60,0x3c,0x06,0x7c,0x18], '%':[0x62,0x64,0x08,0x10,0x26,0x46,0x00],
@@ -81,9 +77,6 @@ const CHROME = ['#ffffff', '#ffffff', '#d8f0ff', '#a8d8ff', '#6aa8f0', '#4878d8'
 const SLIME = ['#f0ffb0', '#d0ff60', '#b8f030', '#98d820', '#78c018', '#58a010', '#3c8008', '#285808'];
 const GOLD = ['#fff8d0', '#ffe890', '#ffd850', '#f8c030', '#e8a020', '#d08818', '#b07010', '#885008'];
 
-/* =========================================================
-   INPUT
-   ========================================================= */
 const ACTS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'snot', 'fart', 'start'];
 const held = {}, pressed = {}, kbd = {}, touch = {}, prevHeld = {};
 for (const a of ACTS) held[a] = pressed[a] = kbd[a] = touch[a] = prevHeld[a] = 0;
@@ -108,7 +101,6 @@ function pollInput() {
     }
   } catch (e) {}
   if (demo) {
-    // any real button takes the controls back: return to the title
     if (ACTS.some(a => (kbd[a] || touch[a] || gp[a]) && !prevHeld[a])) { stopDemo(); for (const a of ACTS) { prevHeld[a] = (kbd[a] || touch[a] || gp[a]) ? 1 : 0; pressed[a] = held[a] = 0; } return; }
     const dk = demo();
     for (const a of ACTS) { const v = dk[a] ? 1 : 0; pressed[a] = v && !demoPrev[a] ? 1 : 0; held[a] = v; demoPrev[a] = v; prevHeld[a] = (kbd[a] || touch[a] || gp[a]) ? 1 : 0; }
@@ -165,9 +157,6 @@ document.getElementById('fs').addEventListener('click', () => {
   screenEl.focus();
 });
 
-/* =========================================================
-   LEVELS
-   ========================================================= */
 const ROWS = 15, GROUND = 13 * T;
 let COLS = 0, map = null, L = null;
 let SPAWNS, PICKUPS, TV_COLS, CHECKS, ARENA_X, LOCK_X, BOSS_CX, DOOR_X, BOSS_HP;
@@ -185,7 +174,6 @@ const LEVELS = {
       [[88, 12, 89, 12], [120, 12, 121, 12], [121, 11, 121, 11]].forEach(r => fill(...r, 4));
       fill(164, 11, 168, 12, 5);
     },
-    // remix slots: each run picks one variant per slot
     slots:[
       { cols:[18, 32], variants:[
         () => { [[22, 12, 23, 12], [28, 11, 29, 12]].forEach(r => fill(...r, 2)); return { spawns:[['ground', 26]] }; },
@@ -204,7 +192,6 @@ const LEVELS = {
       ] },
     ],
     pools:{ ground:['mosher', 'pusher', 'mosher'] },
-    // FEEDBACK AMPS: puke one and it blasts every Undead on screen
     toys:R => [54, 86, 100, 136].filter(() => R() < 0.6).slice(0, 3).map(c => ({ kind:'amp', x:c * T, y:GROUND - 30, w:24, h:30, cd:0, onHit:ampBlast })),
     spawns:[['rat', 41], ['pusher', 47], ['rat', 56], ['ground', 77], ['pusher', 84], ['rat', 93], ['pusher', 101], ['ground', 104], ['rat', 119], ['pusher', 125], ['ground', 130], ['rat', 137], ['pusher', 142], ['mosher', 147]],
     pickups:[['pizza', 51.5], ['punch', 59.5], ['pizza', 68.5], ['pizza', 127], ['punch', 146.5]],
@@ -216,11 +203,9 @@ const LEVELS = {
     build() {
       fill(0, 13, COLS - 1, 14, 1);
       for (const [a, b] of [[44, 46], [96, 98]]) fill(a, 13, b, 14, 0);
-      // kitchen: counters, fridge
       [[7, 11, 10, 12], [23, 11, 27, 12], [31, 12, 33, 12], [54, 11, 57, 12]].forEach(r => fill(...r, 2));
       fill(34, 9, 35, 12, 6);
       [[15, 11, 19, 11], [48, 9, 51, 9]].forEach(r => fill(...r, 3));
-      // living room: second couch, coffee table, bookshelf, stereo
       [[104, 12, 108, 12], [108, 11, 108, 11]].forEach(r => fill(...r, 4));
       [[74, 11, 76, 11], [84, 10, 86, 10], [84, 8, 86, 8], [84, 6, 86, 6], [120, 9, 123, 9]].forEach(r => fill(...r, 3));
       [[114, 11, 115, 12], [140, 12, 141, 12], [150, 11, 152, 12]].forEach(r => fill(...r, 2));
@@ -245,7 +230,6 @@ const LEVELS = {
     ],
     pools:{ ground:['mosher', 'pusher'] },
     spawns:[['pusher', 20], ['aerobic', 30], ['airg', 52], ['aerobic', 63],
-            // the conga line: puke one and they all go down
             ['aerobic', 88, { conga:'A', idx:0 }], ['aerobic', 89.3, { conga:'A', idx:1 }], ['aerobic', 90.6, { conga:'A', idx:2 }], ['aerobic', 91.9, { conga:'A', idx:3 }],
             ['ground', 102], ['airg', 118], ['aerobic', 137], ['airg', 146], ['pusher', 154], ['mosher', 162]],
     pickups:[['pizza', 17], ['record', 34.5], ['punch', 75], ['turbo', 85], ['pizza', 112], ['pizza', 159.5]],
@@ -258,25 +242,20 @@ const LEVELS = {
     build() {
       fill(0, 13, COLS - 1, 14, 1);
       for (const [a, b] of [[38, 40], [90, 92], [124, 127], [160, 162]]) fill(a, 13, b, 14, 0);
-      // hallway: hamper, linen shelf, dresser
       [[12, 12, 13, 12]].forEach(r => fill(...r, 4));
       [[26, 11, 27, 12], [42, 11, 43, 12]].forEach(r => fill(...r, 2));
       [[18, 10, 21, 10], [44, 9, 47, 9]].forEach(r => fill(...r, 3));
-      // sister's room: desk, toy chest, dollhouse
       [[80, 10, 83, 10]].forEach(r => fill(...r, 3));
       [[66, 12, 68, 12]].forEach(r => fill(...r, 4));
       [[74, 11, 76, 12]].forEach(r => fill(...r, 2));
-      // bathroom: the toilet (puke it to flush), a bonus shelf above it, the vanity, the rotted floor
       fill(114, 12, 115, 12, 6); fill(113, 4, 116, 4, 3);
       [[119, 11, 121, 12]].forEach(r => fill(...r, 2));
       [[125, 11, 126, 11]].forEach(r => fill(...r, 3));
-      // the teen's room: waterbed, a shelf way above it, dresser
       fill(136, 12, 141, 12, 7);
       [[137, 6, 140, 6]].forEach(r => fill(...r, 3));
       [[166, 11, 167, 12]].forEach(r => fill(...r, 2));
     },
     slots:[
-      // a ghost comes out of one of three closet doors
       { cols:[28, 36], variants:[29, 32, 35].map(c => () => ({ spawns:[['sheet', c, { closet:c }]] })) },
       { cols:[54, 61], variants:[
         () => { [[56, 11, 61, 11], [56, 8, 61, 8]].forEach(r => fill(...r, 3)); return { spawns:[['sheet', 54]], pickups:[['punch', 58.5]] }; },
@@ -293,7 +272,6 @@ const LEVELS = {
       ] },
     ],
     pools:{ ground:['mosher', 'pusher'] },
-    // the toilet geyser: puke into the bowl and the flush launches you to the shelf above
     toys:() => [{ kind:'toilet', x:114 * T, y:GROUND - 30, w:32, h:30, cd:0, flush:0, onHit:t => { t.flush = 110; t.cd = 150; sfx('flush'); popText('FLUSHED!', t.x + 16, t.y - 10, '#80c8ff', 60); }, update:flushGeyser }],
     spawns:[['rat', 16], ['pusher', 24], ['mosher', 46], ['aerobic', 64], ['sheet', 72], ['airg', 82], ['pusher', 96],
             ['mosher', 118], ['airg', 134], ['sheet', 144], ['rat', 165], ['pusher', 170]],
@@ -306,13 +284,9 @@ const LEVELS = {
     cols:200, arena:180, lock:182, bossCx:3056, door:3150, boss:'phono', bossHp:28, bossName:['THE', 'BACKMASKER'],
     build() {
       fill(0, 13, COLS - 1, 14, 1);
-      // gaps between the joists: step on the insulation and you go through
       for (const [a, b] of [[40, 42], [66, 68], [128, 131], [160, 162]]) fill(a, 13, b, 14, 0);
-      // cardboard boxes and filing cabinets
       [[10, 11, 12, 12], [30, 12, 31, 12], [52, 10, 53, 12], [76, 11, 78, 12], [110, 11, 111, 12], [146, 10, 147, 12], [150, 10, 151, 12], [170, 11, 172, 12]].forEach(r => fill(...r, 2));
-      // crates of confiscated records
       [[118, 12, 120, 12], [138, 12, 139, 12]].forEach(r => fill(...r, 4));
-      // rafters and plank catwalks, plus one high beam with the record on it
       [[34, 8, 38, 8], [44, 10, 47, 10], [70, 9, 73, 9], [102, 10, 105, 10], [104, 5, 106, 5],
        [128, 10, 131, 10], [134, 8, 137, 8], [154, 9, 157, 9], [164, 10, 167, 10]].forEach(r => fill(...r, 3));
     },
@@ -330,7 +304,6 @@ const LEVELS = {
       { cols:[84, 98], variants:[
         () => { fill(96, 13, 98, 14, 0); fill(86, 12, 88, 12, 4); fill(90, 8, 93, 8, 3); return { spawns:[['air', 92]], pickups:[['turbo', 91.5]] }; },
         () => { fill(86, 13, 88, 14, 0); fill(94, 12, 95, 12, 4); fill(90, 8, 93, 8, 3); return { spawns:[['air', 92]], pickups:[['turbo', 91.5]] }; },
-        // lights out: the bulbs here are dead, and a jack-in-the-box spring is the way over
         () => { fill(88, 13, 89, 14, 0); fill(95, 13, 96, 14, 0); fill(91, 12, 92, 12, 7); fill(90, 7, 93, 7, 3); return { dark:[84, 98], spawns:[['doll', 93]], pickups:[['turbo', 91.5]] }; },
       ] },
     ],
@@ -346,11 +319,9 @@ const LEVELS = {
     build() {
       fill(0, 13, COLS - 1, 14, 1);
       for (const [a, b] of [[30, 32], [68, 71], [106, 108], [138, 140]]) fill(a, 13, b, 14, 0);
-      // gables, chimneys, antenna and satellite-dish platforms
       [[42, 10, 47, 12], [84, 11, 90, 12], [118, 10, 123, 12]].forEach(r => fill(...r, 2));
       [[58, 10, 59, 12], [98, 10, 99, 12], [130, 10, 131, 12]].forEach(r => fill(...r, 4));
       [[35, 9, 38, 9], [50, 8, 53, 8], [62, 9, 65, 9], [92, 6, 94, 6], [144, 9, 147, 9]].forEach(r => fill(...r, 3));
-      // the arena's antenna platforms: each one a plain jump above the last
       [[156, 10, 159, 10], [161, 7, 164, 7], [166, 10, 168, 10]].forEach(r => fill(...r, 3));
     },
     slots:[
@@ -377,7 +348,6 @@ const LEVELS = {
   },
 };
 const FLOOR_ORDER = Object.keys(LEVELS);
-/* ---------- run seed: each run remixes the floors ---------- */
 let runSeed = 1, forcedSeed = null, forcedPick = null, R = Math.random;
 try {
   for (const tok of (location.hash || '').replace(/^#/, '').split(/[&,]/)) {
@@ -393,7 +363,6 @@ function loadLevel(id) {
   L = LEVELS[id]; COLS = L.cols; map = new Uint8Array(COLS * ROWS); L.build();
   R = rng(mixSeed(runSeed * 31 + FLOOR_ORDER.indexOf(id)));
   SPAWNS = L.spawns.slice(); PICKUPS = L.pickups.slice(); TV_COLS = L.tvs; CHECKS = L.checks; FLOODS = []; DARK = [];
-  // remix slots: each picks one hand-built variant; the variant owns everything in its columns
   L.picks = (L.slots || []).map((sl, i) => {
     const v = forcedPick && forcedPick[i] != null ? forcedPick[i] % sl.variants.length : Math.floor(R() * sl.variants.length);
     const add = sl.variants[v]() || {};
@@ -406,7 +375,6 @@ function loadLevel(id) {
   SPAWNS = SPAWNS.map(([t, x, o]) => [L.pools && L.pools[t] ? L.pools[t][Math.floor(R() * L.pools[t].length)] : t, x, o]).sort((a, b) => a[1] - b[1]);
   ARENA_X = L.arena * T; LOCK_X = L.lock * T; BOSS_CX = L.bossCx; DOOR_X = L.door; BOSS_HP = L.bossHp;
 }
-// a per-run shuffle of a pool, for lists that must not repeat
 function seedShuffle(pool, key) { const r = rng(mixSeed(runSeed + key * 131)), a = pool.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const slotIs = (i, v) => L.picks && L.picks[i] === v;
 let FLOODS = [], DARK = [];
@@ -449,9 +417,6 @@ function edgeAhead(e) {
   return !(isSolid(below) || below === 3) || isSolid(ahead);
 }
 
-/* =========================================================
-   STATE
-   ========================================================= */
 let state = 'title', stateT = 0, frame = 0;
 let hiscore = 0;
 try { hiscore = +localStorage.getItem('hmvp_hi') || 0; } catch (e) {}
@@ -522,7 +487,6 @@ function resetLevel(fromCp = false) {
 }
 function startRun() { score = 0; floorScore = 0; recordsFound = 0; resetLevel(false); }
 
-/* ---------- helpers ---------- */
 function pushPop(x, y, str, life, c) {
   let py = y;
   for (let tries = 0; tries < 4; tries++) {
@@ -558,9 +522,6 @@ function hurt(srcX, bite) {
 function die() { state = 'dying'; stateT = 0; P.vy = -5; P.vx = 0; stopSong(); sfx('die'); }
 function saveHi() { if (!demo && score > hiscore) { hiscore = score; try { localStorage.setItem('hmvp_hi', String(hiscore)); } catch (e) {} } }
 
-/* =========================================================
-   UPDATE
-   ========================================================= */
 function update() {
   frame++; stateT++;
   pollInput();
@@ -611,7 +572,6 @@ function update() {
 }
 function toFloorCard() { state = 'floorcard'; stateT = 0; stopSong(); syncFloorBadges(); }
 function respawn() {
-  // back on the last safe ground you stood on (easier than the checkpoint), else the checkpoint
   if (P.safeX !== undefined) { P.x = P.safeX; P.y = P.safeY; }
   else { const cp = lamps[cpIndex]; P.x = cp.x + 16; P.y = groundYAt(P.x + 6, P.h); }
   P.vx = 0; P.vy = 0; P.inv = 130; P.face = 1; P.belly = Math.max(P.belly, 50);
@@ -620,11 +580,9 @@ function respawn() {
 }
 
 function updateWeather() {
-  // roof: rain, lightning, and gusts that shove you (telegraphed on the HUD), calm during the boss
   if (thunderT > 0 && --thunderT === 0) sfx('thunder');
   if (--boltT <= 0) {
     boltT = 420 + Math.floor(Math.random() * 360);
-    // the storm picks one of the Reverend's own flock: it sparks first, then strikes
     const onScreen = enemies.filter(e => !e.gone && e.x > cam + 20 && e.x < cam + W - 20);
     if (!camLock && onScreen.length && !smite) smite = { e:onScreen[Math.floor(Math.random() * onScreen.length)], t:50 };
     else { flashT = 10; thunderT = 30; }
@@ -695,13 +653,11 @@ function updatePlayer() {
   if (!held.jump && p.vy < -2.2 && !p.bounceT) p.vy = -2.2;
   if (p.bounceT > 0) p.bounceT--;
   moveBody(p);
-  // waterbed: hold jump to launch, let go and the bounces die down
   if (p.onGround && p.floorT === 7 && (held.jump || p.landVy > 2.4)) {
     p.vy = held.jump ? -8.2 : -p.landVy * 0.6; p.onGround = false; p.bounceT = 24; p.jumpBuf = 0; sfx('boing');
     for (let i = 0; i < 6; i++) parts.push({ x:p.x + 6 + (Math.random() - 0.5) * 20, y:p.y + p.h, vx:(Math.random() - 0.5) * 1.2, vy:-0.8 - Math.random(), life:18, c:i % 2 ? '#80c8ff' : '#ffffff', g:0.1 });
   }
   if (camLock && p.x < ARENA_X + 2) { p.x = ARENA_X + 2; p.vx = Math.max(0, p.vx); }
-  // remember solid footing a step back from any edge, for the ledge respawn
   if (p.onGround && p.floorT !== 7) {
     const fy = Math.floor((p.y + p.h + 1) / T), firm = c => { const t = tileT(c, fy); return isSolid(t) || t === 3; };
     if (firm(Math.floor((p.x - 10) / T)) && firm(Math.floor((p.x + p.w + 10) / T)) && firm(Math.floor((p.x + 6) / T))) { p.safeX = p.x; p.safeY = p.y; }
@@ -719,14 +675,12 @@ function updatePlayer() {
       sfx('puke');
     } else if (p.emptyCd <= 0) { p.emptyCd = 30; sfx('empty'); popText('DRY HEAVE', p.x + 6, p.y - 8, '#c8c4d4'); }
   }
-  // snot rocket: fast, straight, free; slimes what it hits
   if (p.snotCd > 0) p.snotCd--;
   if (p.snotT > 0) p.snotT--;
   if (pressed.snot && !p.snotCd) {
     p.snotCd = p.turbo > 0 ? 18 : 40; p.snotT = 10; sfx('snot');
     snots.push({ x:p.x + (p.face > 0 ? p.w : -12), y:p.y + 8, w:10, h:5, vx:p.face * 5.5 + p.vx * 0.3, face:p.face, life:80 });
   }
-  // flatulence: stink cloud behind you on the ground, a double jump in the air
   if (p.fartCd > 0) p.fartCd--;
   if (p.fartT > 0) p.fartT--;
   if (p.onGround) p.fartJumped = false;
@@ -760,10 +714,8 @@ const COMBO_NAMES = ['', '', 'DOUBLE BARF!', 'TRIPLE CHUNDER!', 'MEGA HURL!', 'U
 function killEnemy(e, byStorm = false) {
   e.gone = true;
   const cx = e.x + e.w / 2;
-  // purges within two seconds chain into a combo (the storm's kills aren't yours)
   if (!byStorm) { combo = comboT > 0 ? combo + 1 : 1; comboT = 120; hitStop = Math.max(hitStop, 3); }
   if (!byStorm && combo >= 2) { popText(COMBO_NAMES[Math.min(combo, 5)] + (combo > 5 ? ' x' + combo : ''), P.x + 6, P.y - 26, '#ffd850', 70); addScore(combo * 100); sfx('power'); }
-  // the conga line goes down like dominoes
   if (e.conga) {
     const line = enemies.filter(o => o.conga === e.conga && !o.gone && !o.domino);
     line.forEach((o, i) => { o.domino = 12 + i * 12; });
@@ -786,7 +738,6 @@ function killEnemy(e, byStorm = false) {
   const tv = nearestTV(cx, 150);
   dazed.push({ type:e.type, x:e.x, y:e.y, w:12, h:32, vx:0, vy:0, face:tv ? (tv.x + 16 > cx ? 1 : -1) : (P.x < e.x ? 1 : -1), t:0, tv, onGround:true, anim:0 });
 }
-// what the Born-Again Undead say when they first spot you
 const LINES = {
   mosher:['THIS VEST IS PURE', 'MUSIC? NO THANKS', 'I MISS MY LEATHER', 'DEWEY KNOWS BEST', 'HAVE YOU TRIED SMILING?'],
   pusher:['HAVE YOU HEARD THE GOOD NEWS?', 'PAMPHLET?', 'SIGN THE PETITION!', 'REPENT. ALSO, TITHE.', 'TAKE ONE. TAKE TEN.'],
@@ -855,7 +806,6 @@ function updateMosher(e) {
     case 'dizzy': e.vx *= 0.7; if (--e.mt <= 0) { e.mode = 'walk'; e.cd = 70; } break;
   }
 }
-// bedsheet ghost: floats above head height, swoops down at you, ignores walls
 function updateSheet(e) {
   e.mt++;
   const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
@@ -878,7 +828,6 @@ function updateSheet(e) {
   if (overlap(e, P)) hurt(e.x + e.w / 2, true);
 }
 const LINES_DOLL = ['PLAY WITH ME', 'TEA PARTY? FOREVER?', 'MOMMY SAYS NO METAL', 'HEE HEE HEE'];
-// porcelain doll: sits like decor until you get close, then sprints at you in little hops
 function updateDoll(e) {
   const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
   if (e.mode === 'sit') { e.vx = 0; if (Math.abs(dx) < 84 && Math.abs(P.y + P.h - e.y - e.h) < 48) { e.mode = 'wake'; e.mt = 46; e.face = dx >= 0 ? -1 : 1; sfx('doll'); popText(LINES_DOLL[Math.floor(Math.random() * LINES_DOLL.length)], e.x + 5, e.y - 10, '#ff88cc', 50); } }
@@ -1214,7 +1163,6 @@ function updatePastor() {
     case 'idle': B.pose = 'idle'; turn();
       if (B.t > (p2 ? 34 : 48)) { B.state = ['strum', 'luge', 'slam'][B.qi++ % 3]; B.t = 0; } break;
     case 'strum': {
-      // a homing verse of music notes; puke them out of the air
       turn(); B.pose = 'strum';
       const n = p2 ? 5 : 3;
       for (let i = 0; i < n; i++) if (B.t === 18 + i * 12) {
@@ -1225,7 +1173,6 @@ function updatePastor() {
       break;
     }
     case 'luge':
-      // belly-down on a skateboard, straight across the room: jump him
       if (B.t < 34) { B.pose = 'crouch'; if (B.t === 1) { B.face = B.x + 30 < (LEFT + RIGHT) / 2 + 30 ? 1 : -1; popText('TOTALLY RIGHTEOUS!', B.x + 30, B.y - 10, '#ffd850', 50); } }
       else {
         if (B.t === 34) { sfx('charge'); B.pose = 'plank'; }
@@ -1235,7 +1182,6 @@ function updatePastor() {
       }
       break;
     case 'slam':
-      // trust fall: leaps at you and lands with a shockwave each way
       if (B.t < 20) { B.pose = 'crouch'; turn(); if (B.t === 1) popText('TRUST FALL!', B.x + 30, B.y - 10, '#ff88cc', 50); }
       else if (B.t === 20) { const tx = P.x + P.w / 2 - 30; B.vx = Math.max(-3, Math.min(3, (tx - B.x) / 52)); B.vy = -6.6; B.air = true; B.pose = 'jump'; sfx('jump'); }
       else if (B.air) {
@@ -1279,7 +1225,6 @@ function updatePhono() {
       break;
     case 'idle': armTo(rest.x, rest.y, 0.15); if (B.t > (p2 ? 36 : 50)) { B.state = ['spit', 'needle', 'backmask'][B.qi++ % 3]; B.t = 0; } break;
     case 'spit': {
-      // flings records off the platter; they roll and hop along the floor
       armTo(rest.x, rest.y, 0.15);
       const n = p2 ? 5 : 3;
       for (let i = 0; i < n; i++) if (B.t === 16 + i * 16) { discs.push({ x:B.x + 10, y:B.y - 14, vx:-(p2 ? 2.9 : 2.4) - (i % 2) * 0.4, vy:-2.6, r:0 }); sfx('scratch'); }
@@ -1287,7 +1232,6 @@ function updatePhono() {
       break;
     }
     case 'needle': {
-      // the tonearm swings out, locks on, and drops the needle like a pickaxe
       if (B.t === 1) { B.tx = pcx; popText('SCRATCH!', B.x + 36, B.y - 40, '#ff5060', 50); }
       if (B.t < 34) { B.tx += (pcx - B.tx) * 0.12; armTo(B.tx, GROUND - 120, 0.12); }
       else if (B.t < 66) armTo(B.tx, GROUND - 120, 0.3);
@@ -1298,7 +1242,6 @@ function updatePhono() {
       break;
     }
     case 'backmask': {
-      // the horn sings backwards: each letter homes in on you
       armTo(rest.x, rest.y, 0.15);
       const msg = (B.qi % 2 ? 'YEWEDYEBO' : 'YENOMDNES'), every = p2 ? 7 : 10;
       if (B.t === 6) popText('...' + (B.qi % 2 ? 'YEWED YEBO' : 'YENOM DNES') + '...', B.x - 30, B.y - 112, '#c8ff3c', 70);
@@ -1363,7 +1306,6 @@ function updateHeli() {
       if (B.t > (p2 ? 44 : 60)) { B.state = ['plates', 'spot', 'strafe', 'plates', 'troops'][B.qi++ % 5]; B.t = 0; }
       break;
     case 'plates': {
-      // collection plates, flung at you
       fly(B.tx, 40 + bob, 0.03);
       const throws = p2 ? [20, 30, 40, 50, 60] : [20, 34, 48];
       throws.forEach((f, i) => { if (B.t === f) throwPlate(B.x + B.face * 10, B.y + 12, 40 + i * 4, 18); });
@@ -1372,7 +1314,6 @@ function updateHeli() {
       break;
     }
     case 'spot': {
-      // the spotlight hunts you; when it locks on, the Reverend calls down a smiting
       fly(B.tx, 40 + bob, 0.03);
       if (B.t === 1) { B.spot = { x:B.x, lock:0, strikes:0 }; popText('LET ME SEE YOU, SON!', B.x, B.y - 26, '#fff0a0', 50); }
       const S = B.spot;
@@ -1383,7 +1324,6 @@ function updateHeli() {
       break;
     }
     case 'strafe': {
-      // dives low and sweeps the roof: get off the platforms
       if (B.t === 1) { B.face = B.x < (L0 + R0) / 2 ? 1 : -1; B.sx = B.face > 0 ? L0 - 30 : R0 + 30; popText('HALLELUJAH!', B.x, B.y - 26, '#ff88cc', 50); }
       if (B.t < 40) fly(B.sx, 50, 0.08);
       else if (B.t < 44) { if (B.t === 40) sfx('charge'); }
@@ -1414,12 +1354,10 @@ function updateHeli() {
   }
   if (B.state === 'strafe' && overlap(P, bossBox())) hurt(B.x, false);
 }
-/* ---------- toys: per-floor interactive set pieces ---------- */
 function flushGeyser(t) {
   if (t.flush <= 0) { t.launched = false; return; }
   t.flush--;
   if (frame % 2 === 0) parts.push({ x:t.x + 8 + Math.random() * 16, y:t.y, vx:(Math.random() - 0.5) * 0.8, vy:-4 - Math.random() * 3, life:30, c:Math.random() < 0.5 ? '#80c8ff' : '#ffffff', g:0.1 });
-  // the spout carries you up to the bonus shelf
   if (t.flush < 96 && !t.launched && overlap(P, { x:t.x - 10, y:GROUND - 48, w:52, h:48 })) { t.launched = true; P.vy = -9.2; P.bounceT = 30; P.onGround = false; sfx('boing'); }
 }
 function ampBlast(t) {

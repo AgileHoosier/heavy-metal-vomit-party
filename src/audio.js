@@ -1,10 +1,6 @@
-/* =========================================================
-   AUDIO: distorted guitar, bass, lead, church organ, drums
-   ========================================================= */
 const AU = { ctx:null, on:true, paused:false, song:null, step:0, next:0, pending:null, onEnd:null };
 // pause menu: hold the music but keep the context running, so menu sounds play live
 function auHold() { AU.paused = true; }
-// hidden tab: hold the music and suspend the whole context
 function auSuspend() { AU.paused = true; if (AU.ctx && AU.ctx.state === 'running') AU.ctx.suspend().catch(() => {}); }
 function auResume(keepHold) { if (!keepHold) AU.paused = false; if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume().catch(() => {}); }
 function auInit() {
@@ -16,7 +12,6 @@ function auInit() {
   AU.master = c.createGain(); AU.master.gain.value = AU.on ? 0.5 : 0; AU.master.connect(c.destination);
   AU.mGain = c.createGain(); AU.mGain.gain.value = 0.55; AU.mGain.connect(AU.master);
   AU.sGain = c.createGain(); AU.sGain.gain.value = 0.8; AU.sGain.connect(AU.master);
-  // guitar chain: per-note filter -> shaper -> cab filter
   const sh = c.createWaveShaper(), k = 55, n = 2048, curve = new Float32Array(n);
   for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; curve[i] = (1 + k) * x / (1 + k * Math.abs(x)); }
   sh.curve = curve;
@@ -24,13 +19,11 @@ function auInit() {
   const gG = c.createGain(); gG.gain.value = 0.16;
   sh.connect(cab); cab.connect(gG); gG.connect(AU.mGain);
   AU.gtrIn = sh;
-  // echo bus for lead and organ
   const dl = c.createDelay(); dl.delayTime.value = 0.21;
   const fb = c.createGain(); fb.gain.value = 0.3;
   const wet = c.createGain(); wet.gain.value = 0.35;
   dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(AU.mGain);
   AU.echo = dl;
-  // noise
   const len = c.sampleRate, b = c.createBuffer(1, len, c.sampleRate), ch = b.getChannelData(0);
   for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
   AU.noise = b;

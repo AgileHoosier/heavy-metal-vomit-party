@@ -1,4 +1,3 @@
-// Loads index.html's game script into Node with a real canvas, so tests can step frames and save screenshots.
 const fs = require('fs'), path = require('path');
 const { createCanvas } = require('@napi-rs/canvas');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
