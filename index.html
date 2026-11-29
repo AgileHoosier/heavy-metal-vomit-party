@@ -1247,7 +1247,7 @@ function text(str, x, y, col = '#f4f0ff', o = {}) {
 if (document.fonts && document.fonts.load) document.fonts.load('8px "Press Start 2P"').then(f => { if (f && f.length) { fontReady = true; tcache.clear(); } }).catch(() => {});
 function wrap(str, n) {
   const lines = []; let cur = '';
-  for (const w of str.split(' ')) { if ((cur + ' ' + w).trim().length > n) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }
+  for (const w of str.split(' ')) { if (cur && cur.length + 1 + w.length > n) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }
   if (cur) lines.push(cur); return lines;
 }
 const pad6 = n => String(Math.max(0, Math.floor(n))).padStart(6, '0');
@@ -1266,7 +1266,7 @@ addEventListener('keydown', e => {
   const a = KEYMAP[e.code]; if (a) { kbd[a] = 1; e.preventDefault(); auInit(); }
 });
 addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a) { kbd[a] = 0; e.preventDefault(); } });
-addEventListener('blur', () => { for (const a of ACTS) kbd[a] = touch[a] = 0; });
+addEventListener('blur', () => { for (const a of ACTS) kbd[a] = touch[a] = 0; screenTouch = null; });
 function pollInput() {
   const gp = {};
   try {
@@ -1278,13 +1278,14 @@ function pollInput() {
       gp.jump = gp.jump || b(0); gp.fire = gp.fire || b(2); gp.snot = gp.snot || b(3); gp.fart = gp.fart || b(1); gp.start = gp.start || b(9);
     }
   } catch (e) {}
+  const raw = a => (kbd[a] || touch[a] || gp[a]) ? 1 : 0;
   if (demo) {
-    if (ACTS.some(a => (kbd[a] || touch[a] || gp[a]) && !prevHeld[a])) { stopDemo(); for (const a of ACTS) { prevHeld[a] = (kbd[a] || touch[a] || gp[a]) ? 1 : 0; pressed[a] = held[a] = 0; } return; }
+    if (ACTS.some(a => raw(a) && !prevHeld[a])) { stopDemo(); for (const a of ACTS) { prevHeld[a] = raw(a); pressed[a] = held[a] = demoPrev[a] = 0; } return; }
     const dk = demo();
-    for (const a of ACTS) { const v = dk[a] ? 1 : 0; pressed[a] = v && !demoPrev[a] ? 1 : 0; held[a] = v; demoPrev[a] = v; prevHeld[a] = (kbd[a] || touch[a] || gp[a]) ? 1 : 0; }
+    for (const a of ACTS) { const v = dk[a] ? 1 : 0; pressed[a] = v && !demoPrev[a] ? 1 : 0; held[a] = v; demoPrev[a] = v; prevHeld[a] = raw(a); }
     return;
   }
-  for (const a of ACTS) { const v = (kbd[a] || touch[a] || gp[a]) ? 1 : 0; pressed[a] = v && !prevHeld[a] ? 1 : 0; held[a] = v; prevHeld[a] = v; }
+  for (const a of ACTS) { const v = raw(a); pressed[a] = v && !prevHeld[a] ? 1 : 0; held[a] = v; prevHeld[a] = v; demoPrev[a] = 0; }
 }
 const demoPrev = {};
 document.querySelectorAll('#pad .pb').forEach(el => {
@@ -1295,7 +1296,7 @@ document.querySelectorAll('#pad .pb').forEach(el => {
   el.addEventListener('lostpointercapture', off); el.addEventListener('contextmenu', e => e.preventDefault());
 });
 let screenTouch = null;
-screenEl.addEventListener('pointerdown', e => {
+screenEl.addEventListener('pointerdown', () => {
   screenEl.focus(); auInit();
   if (state === 'title') {
     touch.start = 1; screenTouch = 'start';
@@ -1525,10 +1526,15 @@ const LEVELS = {
   },
 };
 const FLOOR_ORDER = Object.keys(LEVELS);
-let runSeed = 1, forcedSeed = null, forcedPick = null, R = Math.random;
+let runSeed = 1, forcedSeed = null, forcedPick = null, startFloor = 'b1', R = Math.random;
 try {
   for (const tok of (location.hash || '').replace(/^#/, '').split(/[&,]/)) {
-    const sm = /^seed=(\d+)$/i.exec(tok); if (sm) forcedSeed = +sm[1];
+    const sm = /^seed=(\d+)$/i.exec(tok);
+    if (sm) forcedSeed = +sm[1];
+    else if (/^(1f|f1|floor2|level2)$/i.test(tok)) startFloor = 'f1';
+    else if (/^(2f|f2|floor3|level3)$/i.test(tok)) startFloor = 'f2';
+    else if (/^(3f|f3|attic)$/i.test(tok)) startFloor = 'f3';
+    else if (/^(rf|roof)$/i.test(tok)) startFloor = 'rf';
   }
 } catch (e) {}
 function mixSeed(n) { n = Math.imul((n >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0; n = Math.imul(n ^ (n >>> 13), 0xc2b2ae35) >>> 0; return (n ^ (n >>> 16)) >>> 0; }
@@ -1557,9 +1563,11 @@ newSeed(); loadLevel('b1');
 
 const tileT = (tx, ty) => (tx < 0 || tx >= COLS) ? 1 : (ty < 0 || ty >= ROWS) ? 0 : map[ty * COLS + tx];
 const isSolid = t => t === 1 || t === 2 || t === 4 || t === 5 || t === 6 || t === 7;
+const isFloor = t => isSolid(t) || t === 3;
+function hasFloorBelow(tx, fromRow) { for (let ty = fromRow; ty < ROWS; ty++) if (isFloor(tileT(tx, ty))) return true; return false; }
 function groundYAt(px, h) {
   const tx = Math.floor(px / T);
-  for (let ty = 0; ty < ROWS; ty++) { const t = tileT(tx, ty); if (isSolid(t) || t === 3) return ty * T - h; }
+  for (let ty = 0; ty < ROWS; ty++) if (isFloor(tileT(tx, ty))) return ty * T - h;
   return GROUND - h;
 }
 function collideX(e) {
@@ -1589,24 +1597,17 @@ function edgeAhead(e) {
   const fx = e.face > 0 ? e.x + e.w + 1 : e.x - 1;
   const below = tileT(Math.floor(fx / T), Math.floor((e.y + e.h + 2) / T));
   const ahead = tileT(Math.floor(fx / T), Math.floor((e.y + e.h - 3) / T));
-  return !(isSolid(below) || below === 3) || isSolid(ahead);
+  return !isFloor(below) || isSolid(ahead);
 }
 
-let state = 'title', stateT = 0, frame = 0;
-let hiscore = 0;
-try { hiscore = +localStorage.getItem('hmvp_hi') || 0; } catch (e) {}
-try { if (localStorage.getItem('hmvp_sound') === '0') AU.on = false; } catch (e) {}
+let state = 'title', stateT = 0, frame = 0, hiscore = 0;
+try {
+  hiscore = Math.max(0, +localStorage.getItem('hmvp_hi') || 0);
+  if (localStorage.getItem('hmvp_sound') === '0') AU.on = false;
+} catch (e) {}
 let score = 0, shake = 0, cam = 0, camLock = false, doorOpen = false, cpIndex = 0;
 let lastBossStop = -99, recordsFound = 0, cpRecord = false, cpScore = 0, cpTvsOff = [], cpGag = false, pauseIdx = 0, thunderT = 0;
-let frisbees = [], carts = [], yells = [], startFloor = 'b1', floorScore = 0;
-try {
-  for (const tok of (location.hash || '').replace(/^#/, '').split(/[&,]/)) {
-    if (/^(1f|f1|floor2|level2)$/i.test(tok)) startFloor = 'f1';
-    else if (/^(2f|f2|floor3|level3)$/i.test(tok)) startFloor = 'f2';
-    else if (/^(3f|f3|attic)$/i.test(tok)) startFloor = 'f3';
-    else if (/^(rf|roof)$/i.test(tok)) startFloor = 'rf';
-  }
-} catch (e) {}
+let frisbees = [], carts = [], yells = [], floorScore = 0;
 const frozenPress = {};
 let toys = [], combo = 0, comboT = 0, hitStop = 0, smite = null, lastLine = 0, wind = 0, windT = 0, windDir = 1, flashT = 0, boltT = 400, discs = [], notes = [], clouds = [], snots = [], P, enemies, dazed, blobs, puddles, parts, pops, pickups, sticks, waves, boss, spawns, lamps, tvs, tracts, trash, beams, gag;
 let sceneList = null, sceneIdx = 0, afterScene = null, tally = 0, clearBonus = 0;
@@ -1629,8 +1630,9 @@ function makeTrash() {
 function resetLevel(fromCp = false) {
   const keepCp = fromCp ? cpIndex : 0;
   const keepRec = fromCp && cpRecord;
-  frisbees = []; carts = []; yells = []; notes = []; discs = []; wind = 0; windT = 0; flashT = 0; thunderT = 0;
+  frisbees = []; carts = []; yells = []; notes = []; discs = []; wind = 0; windT = 0; flashT = 0; thunderT = 0; boltT = 400;
   clouds = []; snots = []; enemies = []; dazed = []; blobs = []; puddles = []; parts = []; pops = []; sticks = []; waves = []; tracts = []; beams = [];
+  for (const k of ACTS) frozenPress[k] = 0;
   trash = makeTrash();
   const startX = CHECKS[keepCp] * T + 14;
   spawns = SPAWNS.map(([type, x, o]) => ({ type, x:x * T, done:fromCp && keepCp > 0 && x * T < startX - 48, o }));
@@ -1645,11 +1647,12 @@ function resetLevel(fromCp = false) {
   tvs = TV_COLS.map((c, i) => { const x = c * T, off = fromCp && cpTvsOff[i]; return { x, y:groundYAt(x + 16, 28), w:32, h:28, hp:off ? 0 : 5, on:!off, flash:0 }; });
   if (L.gag.kind === 'record') gag = { kind:'record', x:L.gag.col * T + 2, y:GROUND - 30, w:26, h:30, done:false, t:0 };
   else { const gx = L.gag.col * T, gw = { board:26, dice:24, cat:20 }[L.gag.kind] || 22, gh = { board:20, dice:20, cat:24, phone:24 }[L.gag.kind] || 18; gag = { kind:L.gag.kind, x:gx, y:groundYAt(gx + gw / 2, gh), w:gw, h:gh, done:false, t:0 }; }
-  if (L.boss === 'drummer') boss = { kind:'drummer', x:BOSS_CX - 20, y:144, w:40, h:34, hp:BOSS_HP, state:'wait', t:0, flash:0, arms:0, phase:1, qi:0, crashFlash:0 };
-  else if (L.boss === 'phono') boss = { kind:'phono', x:BOSS_CX - 36, y:GROUND - 64, w:72, h:64, hp:BOSS_HP, state:'wait', t:0, flash:0, phase:1, qi:0, face:-1, arm:null };
-  else if (L.boss === 'heli') boss = { kind:'heli', x:BOSS_CX + 200, y:-40, hp:BOSS_HP, state:'wait', t:0, flash:0, phase:1, qi:0, face:-1, tx:BOSS_CX, ty:66, spot:null, tilt:0 };
-  else if (L.boss === 'pastor') boss = { kind:'pastor', x:BOSS_CX - 30, y:GROUND - 80, w:60, h:80, hp:BOSS_HP, state:'wait', t:0, flash:0, phase:1, qi:0, face:-1, pose:'idle', vx:0, vy:0, air:false };
-  else boss = { kind:'mom', x:BOSS_CX - 30, y:GROUND - 78, w:60, h:80, hp:BOSS_HP, state:'wait', t:0, flash:0, phase:1, qi:0, face:-1, pose:'idle', anim:0 };
+  const bossBase = { kind:L.boss, hp:BOSS_HP, state:'wait', t:0, flash:0, phase:1, qi:0 };
+  if (L.boss === 'drummer') boss = { ...bossBase, x:BOSS_CX - 20, y:144, w:40, h:34, arms:0, crashFlash:0 };
+  else if (L.boss === 'phono') boss = { ...bossBase, x:BOSS_CX - 36, y:GROUND - 64, w:72, h:64, face:-1, arm:null };
+  else if (L.boss === 'heli') boss = { ...bossBase, x:BOSS_CX + 200, y:-40, face:-1, tx:BOSS_CX, spot:null, tilt:0 };
+  else if (L.boss === 'pastor') boss = { ...bossBase, x:BOSS_CX - 30, y:GROUND - 80, w:60, h:80, face:-1, pose:'idle', vx:0, vy:0, air:false };
+  else boss = { ...bossBase, x:BOSS_CX - 30, y:GROUND - 78, w:60, h:80, face:-1, pose:'idle', anim:0 };
   camLock = false; doorOpen = false; cpIndex = keepCp;
   if (fromCp && cpGag) gag.done = true;
   if (!fromCp) { cpRecord = false; cpScore = floorScore; cpTvsOff = []; cpGag = false; }
@@ -1683,7 +1686,8 @@ function hurt(srcX, bite) {
   if (P.inv > 0 || state !== 'play') return;
   P.hearts--; sfx(bite ? 'bite' : 'hurt'); shake = 6;
   P.inv = 130; P.vx = P.x + P.w / 2 < srcX ? -2.4 : 2.4; P.vy = -3.2;
-  for (let d = 0; d <= 48; d += 8) { const tx = Math.floor((P.x + 6 + Math.sign(P.vx) * (d + 8)) / T); let floor = false; for (let ty = Math.floor((P.y + P.h) / T); ty < ROWS; ty++) { const t = tileT(tx, ty); if (isSolid(t) || t === 3) { floor = true; break; } } if (!floor) { P.vx *= 0.15; break; } }
+  const footRow = Math.floor((P.y + P.h) / T);
+  for (let d = 0; d <= 48; d += 8) if (!hasFloorBelow(Math.floor((P.x + 6 + Math.sign(P.vx) * (d + 8)) / T), footRow)) { P.vx *= 0.15; break; }
   if (bite && score > 0) {
     const take = Math.min(score, 50); score -= take;
     popText('-$' + take + ' TITHE', P.x + 6, P.y - 10, '#ffd850');
@@ -1748,8 +1752,9 @@ function respawn() {
   if (P.safeX !== undefined) { P.x = P.safeX; P.y = P.safeY; }
   else { const cp = lamps[cpIndex]; P.x = cp.x + 16; P.y = groundYAt(P.x + 6, P.h); }
   P.vx = 0; P.vy = 0; P.inv = 130; P.face = 1; P.belly = Math.max(P.belly, 50);
+  P.fartJumped = false; P.coyote = 0; P.jumpBuf = 0; P.bounceT = 0;
   cam = Math.max(0, Math.min(P.x - 140, COLS * T - W));
-  blobs = []; sticks = []; tracts = [];
+  blobs = []; snots = []; sticks = []; tracts = []; waves = [];
 }
 
 function updateWeather() {
@@ -1771,7 +1776,7 @@ function updateWeather() {
   windT = (windT + 1) % 480;
   if (windT === 300) windDir = Math.random() < 0.5 ? -1 : 1;
   wind = !camLock && windT >= 360 ? windDir * 0.6 * Math.sin((windT - 360) / 120 * Math.PI) : 0;
-  if (wind && !P.onGround) { const fy = Math.floor((P.y + P.h) / T); let floor = false; for (let ty = fy; ty < ROWS; ty++) { const t = tileT(Math.floor((P.x + 6) / T), ty); if (isSolid(t) || t === 3) { floor = true; break; } } if (!floor) wind = 0; }
+  if (wind && !P.onGround && !hasFloorBelow(Math.floor((P.x + 6) / T), Math.floor((P.y + P.h) / T))) wind = 0;
   if (windT === 360 && !camLock) sfx('wind');
   if (wind && state === 'play') {
     const v = P.vx; P.vx = wind; P.x += wind; collideX(P); P.vx = v;
@@ -1785,7 +1790,11 @@ function updatePlay() {
   updatePlayer();
   if (state !== 'play') return;
   if (L.wind) updateWeather();
-  if (!camLock && P.x > LOCK_X) { camLock = true; smite = null; boss.state = 'intro'; boss.t = 0; playSong(L.bossSong || 'boss'); enemies = enemies.filter(e => e.x > ARENA_X - 40); }
+  if (!camLock && P.x > LOCK_X) {
+    camLock = true; smite = null; wind = 0; boss.state = 'intro'; boss.t = 0; playSong(L.bossSong || 'boss');
+    enemies = enemies.filter(e => e.x > ARENA_X - 40);
+    dazed = dazed.filter(d => d.x > ARENA_X - 40);
+  }
   if (camLock) { cam += (ARENA_X - cam) * 0.1; if (Math.abs(cam - ARENA_X) < 0.5) cam = ARENA_X; }
   else { cam += ((P.x - 140 + P.face * 24) - cam) * 0.12; cam = Math.max(0, Math.min(cam, COLS * T - W)); }
   for (const s of spawns) if (!s.done && s.x < cam + W + 24 && s.x > cam - 24) { s.done = true; enemies.push(makeEnemy(s.type, s.x, s.o)); }
@@ -1798,7 +1807,9 @@ function updatePlay() {
   });
   for (const e of enemies) updateEnemy(e);
   enemies = enemies.filter(e => !e.gone);
-  updateDazed(); updateBlobs(); updateSnots(); updateClouds(); updateTracts(); updateBoss(); updateSticks(); updateWaves(); updateMomStuff(); updateNotes(); updateDiscs(); updatePickups(); updateTrash(); updateTVs(); updateParts();
+  updateDazed(); updateBlobs(); updateSnots(); updateClouds(); updateTracts(); updateBoss(); updateSticks(); updateWaves(); updateMomStuff(); updateNotes(); updateDiscs();
+  blobs = blobs.filter(b => !b.dead); snots = snots.filter(s => !s.dead);
+  updatePickups(); updateTrash(); updateTVs(); updateParts();
   for (const p of puddles) p.life--; puddles = puddles.filter(p => p.life > 0);
   updateToys(); if (comboT > 0 && --comboT === 0) combo = 0;
   for (const b of beams) b.life--; beams = beams.filter(b => b.life > 0);
@@ -1831,7 +1842,7 @@ function updatePlayer() {
   }
   if (camLock && p.x < ARENA_X + 2) { p.x = ARENA_X + 2; p.vx = Math.max(0, p.vx); }
   if (p.onGround && p.floorT !== 7) {
-    const fy = Math.floor((p.y + p.h + 1) / T), firm = c => { const t = tileT(c, fy); return isSolid(t) || t === 3; };
+    const fy = Math.floor((p.y + p.h + 1) / T), firm = c => isFloor(tileT(c, fy));
     if (firm(Math.floor((p.x - 10) / T)) && firm(Math.floor((p.x + p.w + 10) / T)) && firm(Math.floor((p.x + 6) / T))) { p.safeX = p.x; p.safeY = p.y; }
   }
   p.coyote = p.onGround ? 6 : Math.max(0, p.coyote - 1);
@@ -1875,8 +1886,8 @@ function updatePlayer() {
 function makeEnemy(type, x, o) {
   const base = { type, x, vx:0, vy:0, face:-1, flash:0, stun:0, slip:0, slipCd:0, anim:0, onGround:false, mode:'walk', mt:0, cd:40 };
   if (type === 'rat') Object.assign(base, { w:16, h:9, hp:1 });
-  else if (type === 'doll') { Object.assign(base, { w:10, h:16, hp:1, mode:'sit', face:-1 }); base.y = groundYAt(x + 5, 16); return base; }
-  else if (type === 'sheet') { Object.assign(base, { w:14, h:20, hp:1, y:o && o.closet ? GROUND - 30 : GROUND - 74, by:GROUND - 74, mt:0, cd:60 }, o || {}); return base; }
+  else if (type === 'doll') { Object.assign(base, { w:10, h:16, hp:1, mode:'sit' }); base.y = groundYAt(x + 5, 16); return base; }
+  else if (type === 'sheet') { Object.assign(base, { w:14, h:20, hp:1, y:o && o.closet ? GROUND - 30 : GROUND - 74, by:GROUND - 74, cd:60 }, o || {}); return base; }
   else Object.assign(base, { w:12, h:32, hp:type === 'mosher' ? 3 : 2, hops:0 });
   if (o) Object.assign(base, o, o.conga ? { mode:'conga' } : {});
   base.y = groundYAt(x + base.w / 2, base.h);
@@ -1923,14 +1934,20 @@ function enemyLine(e) {
   e.spoke = true;
   if (Math.random() < 0.5) { lastLine = frame; popText(LINES[e.type][Math.floor(Math.random() * LINES[e.type].length)], e.x + e.w / 2, e.y - 14, '#c8c4d4', 80); }
 }
+function patrol(e, spd) { if (e.onGround && edgeAhead(e)) e.face *= -1; e.vx = e.face * spd; }
+const ENEMY_UPD = { mosher:updateMosher, pusher:updatePusher, aerobic:updateAerobic, airg:updateAirG, doll:updateDoll };
 function updateEnemy(e) {
-  enemyLine(e);
+  if (e.gone) return;
   if (e.domino > 0 && --e.domino === 0) { e.flash = 8; killEnemy(e); return; }
+  enemyLine(e);
   if (e.mode === 'conga') {
     if (e.flash > 0) e.flash--; if (e.stun > 0) e.stun--;
     const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
-    e.face = dx >= 0 ? 1 : -1; e.vx = e.face * 0.45; e.anim += 0.05; moveBody(e);
+    e.face = dx >= 0 ? 1 : -1; e.vx = e.onGround && edgeAhead(e) ? 0 : e.face * 0.45;
+    if (e.slimed > 0) { e.slimed--; e.vx *= 0.45; }
+    e.anim += 0.05; moveBody(e);
     if (Math.abs(dx) < 46) for (const o of enemies) if (o.conga === e.conga && o.mode === 'conga') { o.mode = 'walk'; o.cd = 40; }
+    if (e.y > H + 30) { e.gone = true; addScore(100); return; }
     if (overlap(e, P)) hurt(e.x + e.w / 2, true);
     return;
   }
@@ -1938,12 +1955,8 @@ function updateEnemy(e) {
   if (e.type === 'sheet') { updateSheet(e); return; }
   if (e.slip > 0) { e.slip--; e.vx *= 0.975; }
   else if (e.stun > 0) { e.stun--; e.vx *= 0.8; }
-  else if (e.type === 'mosher') updateMosher(e);
-  else if (e.type === 'pusher') updatePusher(e);
-  else if (e.type === 'aerobic') updateAerobic(e);
-  else if (e.type === 'airg') updateAirG(e);
-  else if (e.type === 'doll') updateDoll(e);
-  else { e.vx = e.face * 1.05; if (e.onGround && edgeAhead(e)) { e.face *= -1; e.vx = e.face * 1.05; } }
+  else if (ENEMY_UPD[e.type]) ENEMY_UPD[e.type](e);
+  else patrol(e, 1.05);
   if (e.slimed > 0) { e.slimed--; e.vx *= 0.45; if (frame % 10 === 0) parts.push({ x:e.x + Math.random() * e.w, y:e.y + 6 + Math.random() * 10, vx:0, vy:0.6, life:24, c:'#9ad828', g:0.05 }); }
   moveBody(e);
   if (e.hitWall && !e.slip) { e.face = -e.hitWall; if (e.mode === 'charge') { e.mode = 'dizzy'; e.mt = 70; shake = 3; sfx('hit'); } }
@@ -1965,8 +1978,7 @@ function updateMosher(e) {
   const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
   switch (e.mode) {
     case 'walk':
-      e.vx = e.face * 0.42;
-      if (e.onGround && edgeAhead(e)) { e.face *= -1; e.vx = e.face * 0.42; }
+      patrol(e, 0.42);
       if (!e.cd && Math.abs(dx) < 130 && Math.abs(P.y - e.y) < 34 && e.onGround) { e.face = dx >= 0 ? 1 : -1; e.mode = 'bang'; e.mt = 42; }
       break;
     case 'bang': e.vx = 0; if (--e.mt <= 0) { e.mode = 'charge'; e.mt = 70; sfx('charge'); } break;
@@ -2015,8 +2027,7 @@ function updateAerobic(e) {
   const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
   switch (e.mode) {
     case 'walk':
-      e.vx = e.face * 0.5;
-      if (e.onGround && edgeAhead(e)) { e.face *= -1; e.vx = e.face * 0.5; }
+      patrol(e, 0.5);
       if (!e.cd && Math.abs(dx) < 140 && Math.abs(P.y - e.y) < 60 && e.onGround) { e.face = dx >= 0 ? 1 : -1; e.mode = 'squat'; e.mt = 16; e.hops = 3; }
       break;
     case 'squat': e.vx = 0; if (--e.mt <= 0) { e.mode = 'hop'; e.vy = -5.4; e.face = dx >= 0 ? 1 : -1; e.vx = e.face * 1.7; } break;
@@ -2030,8 +2041,7 @@ function updateAirG(e) {
   const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
   switch (e.mode) {
     case 'walk':
-      e.vx = e.face * 0.35;
-      if (e.onGround && edgeAhead(e)) { e.face *= -1; e.vx = e.face * 0.35; }
+      patrol(e, 0.35);
       if (!e.cd && Math.abs(dx) < 200 && Math.abs(P.y - e.y) < 50 && e.onGround) { e.face = dx >= 0 ? 1 : -1; e.mode = 'strum'; e.mt = 44; }
       break;
     case 'strum':
@@ -2045,8 +2055,7 @@ function updatePusher(e) {
   const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
   switch (e.mode) {
     case 'walk':
-      e.vx = e.face * 0.35;
-      if (e.onGround && edgeAhead(e)) { e.face *= -1; e.vx = e.face * 0.35; }
+      patrol(e, 0.35);
       if (!e.cd && Math.abs(dx) < 170 && Math.abs(P.y - e.y) < 70) { e.face = dx >= 0 ? 1 : -1; e.mode = 'wind'; e.mt = 22; }
       break;
     case 'wind': e.vx = 0; if (--e.mt <= 0) {
@@ -2083,10 +2092,20 @@ function updateDazed() {
   dazed = dazed.filter(d => !d.gone);
 }
 
+function hitEnemy(e, stun, dizzyT, vx, quiet) {
+  e.hp--; e.flash = 8; e.stun = stun;
+  if (vx !== undefined) e.vx = vx;
+  if (e.mode === 'charge' || e.mode === 'bang') { e.mode = 'dizzy'; e.mt = dizzyT; }
+  if (e.hp <= 0) killEnemy(e); else if (!quiet) sfx('hit');
+}
+function hitShot(box, allowCloud) {
+  for (const b of blobs) if (!b.dead && overlap(b, box)) { b.dead = true; return b; }
+  for (const s of snots) if (!s.dead && overlap(s, box)) { s.dead = true; return s; }
+  if (allowCloud) for (const c of clouds) if (overlap({ x:c.x - c.r, y:c.y - c.r, w:c.r * 2, h:c.r * 2 }, box)) return c;
+  return null;
+}
 function hitToy(proj) {
-  for (const t of toys) {
-    if (t.cd <= 0 && overlap(proj, t)) { t.onHit(t); return true; }
-  }
+  for (const t of toys) if (t.cd <= 0 && overlap(proj, t)) { t.onHit(t); return true; }
   return false;
 }
 function hitTVs(proj) {
@@ -2103,8 +2122,8 @@ function hitTVs(proj) {
 }
 function updateBlobs() {
   for (const b of blobs) {
-    b.vy += 0.12; b.x += b.vx; b.y += b.vy; b.life--;
     if (b.dead) continue;
+    b.vy += 0.12; b.x += b.vx; b.y += b.vy; b.life--;
     if (hitToy(b)) { b.dead = true; continue; }
     const cx = b.x + 4, by = b.y + 8;
     const tx = Math.floor(cx / T), ty = Math.floor(by / T), t = tileT(tx, ty);
@@ -2117,27 +2136,21 @@ function updateBlobs() {
     }
     for (const e of enemies) {
       if (!e.gone && overlap(b, e)) {
-        b.dead = true; e.hp--; e.flash = 8; e.stun = 12; e.vx = Math.sign(b.vx) * 1.3;
-        if (e.mode === 'charge' || e.mode === 'bang') { e.mode = 'dizzy'; e.mt = 40; }
-        burst(b.x + 4, b.y + 4, 7, ['#a8e030', '#58a010']);
-        if (e.hp <= 0) killEnemy(e); else sfx('hit');
+        b.dead = true; burst(b.x + 4, b.y + 4, 7, ['#a8e030', '#58a010']);
+        hitEnemy(e, 12, 40, Math.sign(b.vx) * 1.3);
         break;
       }
     }
     if (b.dead) continue;
-    if (hitTVs(b)) burst(b.x + 4, b.y + 4, 6, ['#ffffff', '#80c8ff', '#a8e030']);
-    if (b.dead) continue;
+    if (hitTVs(b)) { burst(b.x + 4, b.y + 4, 6, ['#ffffff', '#80c8ff', '#a8e030']); continue; }
     if (!gag.done && overlap(b, gag)) {
       b.dead = true; gag.done = true; gag.t = 240; sfx(gag.kind === 'phone' ? 'record' : gag.kind === 'dice' ? 'dice' : gag.kind === 'cat' ? 'meow' : 'backward'); addScore(300, gag.x + 13, gag.y - 8);
       if (gag.kind === 'dice') { P.hearts = Math.min(3, P.hearts + 1); P.belly = 100; }
       continue;
     }
     if (bossHittable() && overlap(b, bossBox())) {
-      b.dead = true; burst(b.x + 4, b.y + 4, 9, ['#a8e030', '#58a010', '#ffffff']); damageBoss(1, b.x, b.y);
+      b.dead = true; burst(b.x + 4, b.y + 4, 9, ['#a8e030', '#58a010', '#ffffff']); damageBoss(1, b.x);
       continue;
-    }
-    for (const s of sticks) {
-      if (!s.harmless && overlap(b, { x:s.x - 4, y:s.y - 4, w:8, h:8 })) { b.dead = true; s.harmless = true; s.vx = Math.sign(b.vx) * 2; s.vy = -2.5; addScore(50, s.x, s.y - 6); sfx('stick'); break; }
     }
     if (b.life <= 0 || b.y > H || b.x < cam - 16 || b.x > cam + W + 16) b.dead = true;
   }
@@ -2149,59 +2162,47 @@ function updateClouds() {
     const box = { x:c.x - c.r, y:c.y - c.r, w:c.r * 2, h:c.r * 2 };
     for (const e of enemies) {
       if (e.gone || c.hit.has(e) || !overlap(box, e)) continue;
-      c.hit.add(e); e.hp--; e.flash = 8; e.stun = 55; e.vx = (e.x + e.w / 2 > c.x ? 1 : -1) * 1.6;
-      if (e.mode === 'charge' || e.mode === 'bang') { e.mode = 'dizzy'; e.mt = 70; }
-      popText('GASSED!', e.x + e.w / 2, e.y - 12, '#c8c060', 45);
-      if (e.hp <= 0) killEnemy(e); else sfx('hit');
+      c.hit.add(e); popText('GASSED!', e.x + e.w / 2, e.y - 12, '#c8c060', 45);
+      hitEnemy(e, 55, 70, (e.x + e.w / 2 > c.x ? 1 : -1) * 1.6);
     }
-    for (const t of tracts) if (overlap(box, { x:t.x - 4, y:t.y - 3, w:8, h:6 })) { t.dead = true; burst(t.x, t.y, 6, ['#f8f4e4', '#e0b040']); addScore(25); }
-    for (const s of sticks) if (!s.harmless && overlap(box, { x:s.x - 4, y:s.y - 4, w:8, h:8 })) { s.harmless = true; s.vy = -2; s.vx *= -0.5; addScore(50, s.x, s.y - 6); }
-    for (const f of frisbees) if (!f.dead && overlap(box, { x:f.x - 6, y:f.y - 3, w:12, h:6 })) { f.dead = true; burst(f.x, f.y, 8, ['#141018', '#9ae030']); addScore(50, f.x, f.y - 8); sfx('stick'); }
-    for (const d of discs) if (!d.dead && overlap(box, { x:d.x - 7, y:d.y - 7, w:14, h:14 })) { d.dead = true; burst(d.x, d.y, 8, ['#141018', '#9ae030', '#6a6080']); addScore(50, d.x, d.y - 8); sfx('stick'); }
     if (!c.hitBoss && bossHittable() && overlap(box, bossBox())) {
-      c.hitBoss = true; popText('GASSED!', c.x, boss.y - 10, '#c8c060', 45); damageBoss(1, c.x, c.y);
+      c.hitBoss = true; popText('GASSED!', c.x, boss.y - 10, '#c8c060', 45); damageBoss(1, c.x);
     }
   }
   clouds = clouds.filter(c => c.life > 0);
 }
 function updateSnots() {
   for (const s of snots) {
-    s.x += s.vx; s.life--;
     if (s.dead) continue;
+    s.x += s.vx; s.life--;
     if (hitToy(s)) { s.dead = true; continue; }
     if (frame % 2 === 0) parts.push({ x:s.x + (s.face > 0 ? 0 : 10), y:s.y + 2, vx:-s.face * 0.3, vy:0.2, life:10, c:'#6aa818', g:0 });
-    const t = tileT(Math.floor((s.x + 5) / T), Math.floor((s.y + 2) / T));
-    const kitTop = t === 5 && Math.floor((s.y + 2) / T) < 12;
-    if (isSolid(t) && !kitTop) { s.dead = true; burst(s.x + 5, s.y + 2, 5, ['#9ad828', '#e8ffa0'], 1); sfx('splat'); continue; }
+    const ty = Math.floor((s.y + 2) / T), t = tileT(Math.floor((s.x + 5) / T), ty);
+    if (isSolid(t) && !(t === 5 && ty < 12)) { s.dead = true; burst(s.x + 5, s.y + 2, 5, ['#9ad828', '#e8ffa0'], 1); sfx('splat'); continue; }
     for (const e of enemies) {
       if (e.gone || !overlap(s, e)) continue;
-      s.dead = true; e.hp--; e.flash = 8; e.stun = 6; e.slimed = 150;
-      if (e.mode === 'charge') { e.mode = 'dizzy'; e.mt = 50; }
+      s.dead = true; e.slimed = 150;
       burst(s.x + 5, s.y + 2, 6, ['#9ad828', '#e8ffa0']); popText('SLIMED!', e.x + e.w / 2, e.y - 12, '#9ad828', 40);
-      if (e.hp <= 0) killEnemy(e); else sfx('hit');
+      hitEnemy(e, 6, 50);
       break;
     }
-    if (s.dead) continue;
-    hitTVs(s);
-    if (s.dead) continue;
+    if (s.dead || hitTVs(s)) continue;
     if (bossHittable() && overlap(s, bossBox())) {
-      s.dead = true; burst(s.x + 5, s.y + 2, 8, ['#9ad828', '#ffffff']); damageBoss(1, s.x, s.y);
+      s.dead = true; burst(s.x + 5, s.y + 2, 8, ['#9ad828', '#ffffff']); damageBoss(1, s.x);
       continue;
     }
-    for (const st of sticks) if (!st.harmless && overlap(s, { x:st.x - 4, y:st.y - 4, w:8, h:8 })) { s.dead = true; st.harmless = true; st.vx = s.face * 2; st.vy = -2.5; addScore(50, st.x, st.y - 6); sfx('stick'); break; }
-    for (const tr of tracts) if (!s.dead && overlap(s, { x:tr.x - 4, y:tr.y - 3, w:8, h:6 })) { s.dead = true; tr.dead = true; burst(tr.x, tr.y, 6, ['#f8f4e4', '#e0b040']); addScore(25); }
     if (s.life <= 0 || s.x < cam - 20 || s.x > cam + W + 20) s.dead = true;
   }
   snots = snots.filter(s => !s.dead);
 }
 function updateTracts() {
   for (const t of tracts) {
-    if (t.dead) continue;
     t.vy += 0.14; t.x += t.vx; t.y += t.vy; t.rot++;
-    if (overlap(P, { x:t.x - 4, y:t.y - 3, w:8, h:6 })) { hurt(t.x, false); t.dead = true; }
+    const box = { x:t.x - 4, y:t.y - 3, w:8, h:6 };
+    if (hitShot(box, true)) { t.dead = true; burst(t.x, t.y, 6, ['#f8f4e4', '#e0b040']); addScore(25); continue; }
+    if (overlap(P, box)) { hurt(t.x, false); t.dead = true; continue; }
     const tt = tileT(Math.floor(t.x / T), Math.floor((t.y + 3) / T));
-    if (isSolid(tt) && t.vy > 0) { t.dead = true; trash.push({ type:'pamphlet', x:t.x - 4, y:Math.floor((t.y + 3) / T) * T, vx:0, vy:0, rest:true, rot:0, flip:false }); }
-    for (const b of blobs) if (!b.dead && overlap(b, { x:t.x - 4, y:t.y - 3, w:8, h:6 })) { b.dead = true; t.dead = true; burst(t.x, t.y, 6, ['#f8f4e4', '#e0b040']); addScore(25); }
+    if (isSolid(tt) && t.vy > 0) { t.dead = true; if (trash.length < 180) trash.push({ type:'pamphlet', x:t.x - 4, y:Math.floor((t.y + 3) / T) * T, vx:0, vy:0, rest:true, rot:0, flip:false }); continue; }
     if (t.y > H) t.dead = true;
   }
   tracts = tracts.filter(t => !t.dead);
@@ -2215,17 +2216,18 @@ function updateTVs() {
 
 const bossBox = () => boss.kind === 'heli' ? { x:boss.x - 30, y:boss.y - 12, w:60, h:30 } : boss.kind === 'phono' ? { x:boss.x, y:boss.y - 8, w:72, h:72 } : boss.kind === 'pastor' && boss.pose === 'plank' ? { x:boss.x - 10, y:GROUND - 30, w:80, h:26 }
   : boss.kind === 'pastor' || boss.kind === 'mom' ? { x:boss.x + 18, y:boss.y + 8, w:24, h:70 } : { x:boss.x + 6, y:boss.y, w:28, h:24 };
-const bossHittable = () => ['idle', 'volley', 'crash', 'roll', 'records', 'cart', 'yell', 'walk', 'strum', 'luge', 'slam', 'spit', 'needle', 'backmask', 'plates', 'spot', 'strafe', 'troops'].includes(boss.state);
-function throwStick(ft, jitter) {
-  const g = 0.15, sx = BOSS_CX - 10, sy = boss.y + 4;
+const bossHittable = () => boss.state !== 'wait' && boss.state !== 'intro' && boss.state !== 'dying' && boss.state !== 'gone';
+function throwArc(sx, sy, ty, ft, jitter, plate) {
   const tx = P.x + P.w / 2 + (Math.random() * 2 - 1) * jitter;
-  sticks.push({ x:sx, y:sy, vx:(tx - sx) / ft, vy:(GROUND - 4 - sy - 0.5 * g * ft * ft) / ft, rot:0, bounced:false, harmless:false });
-  sfx('stick');
+  sticks.push({ x:sx, y:sy, vx:(tx - sx) / ft, vy:(ty - sy - 0.075 * ft * ft) / ft, rot:0, bounced:false, harmless:false, plate });
+  sfx(plate ? 'toss' : 'stick');
 }
 function openDoor(song, msg, c, y, life) {
-  playSong('win', () => { doorOpen = true; if (state === 'play') { playSong(song); popText(msg, DOOR_X + 18, y, c, life); } });
+  const b = boss;
+  playSong('win', () => { if (boss !== b) return; doorOpen = true; if (state === 'play') { playSong(song); popText(msg, DOOR_X + 18, y, c, life); } });
 }
-function updateBoss() { if (boss.kind === 'heli') updateHeli(); else if (boss.kind === 'phono') updatePhono(); else if (boss.kind === 'pastor') updatePastor(); else if (boss.kind === 'mom') updateMom(); else updateDrummer(); }
+const BOSS_UPD = { heli:updateHeli, phono:updatePhono, pastor:updatePastor, mom:updateMom, drummer:updateDrummer };
+function updateBoss() { BOSS_UPD[boss.kind](); }
 function updateDrummer() {
   const B = boss;
   if (B.state === 'wait') return;
@@ -2238,7 +2240,7 @@ function updateDrummer() {
     case 'volley': {
       const throws = p2 ? [30, 38, 46, 54, 62] : [30, 42, 54];
       B.arms = B.t < 30 ? 1 : (throws.some(f => B.t >= f && B.t < f + 5) ? 0 : 1);
-      throws.forEach((f, i) => { if (B.t === f) throwStick(48 + i * 7, 20); });
+      throws.forEach((f, i) => { if (B.t === f) throwArc(BOSS_CX - 10, B.y + 4, GROUND - 4, 48 + i * 7, 20, false); });
       if (B.t > 82) { B.state = 'idle'; B.t = 0; }
       break;
     }
@@ -2249,7 +2251,7 @@ function updateDrummer() {
       break;
     case 'roll':
       B.arms = (B.t >> 2) & 1;
-      if (B.t >= 10 && B.t <= (p2 ? 66 : 50) && B.t % 8 === 2) throwStick(32 + Math.random() * 8, 34);
+      if (B.t >= 10 && B.t <= (p2 ? 66 : 50) && B.t % 8 === 2) throwArc(BOSS_CX - 10, B.y + 4, GROUND - 4, 32 + Math.random() * 8, 34, false);
       if (B.t > 84) { B.state = 'idle'; B.t = 0; }
       break;
     case 'dying':
@@ -2386,7 +2388,7 @@ function updatePhono() {
   if (B.state === 'wait' || B.state === 'gone') return;
   B.t++; if (B.flash > 0) B.flash--;
   const p2 = B.phase === 2, pcx = P.x + P.w / 2;
-  const pivot = { x:B.x + 62, y:B.y - 8 }, rest = { x:B.x + 26, y:B.y - 10 };
+  const rest = { x:B.x + 26, y:B.y - 10 };
   if (!B.arm) B.arm = { x:rest.x, y:rest.y };
   const armTo = (x, y, k) => { B.arm.x += (x - B.arm.x) * k; B.arm.y += (y - B.arm.y) * k; };
   switch (B.state) {
@@ -2439,22 +2441,14 @@ function updatePhono() {
 }
 function updateDiscs() {
   for (const d of discs) {
-    if (d.dead) continue;
     d.vy += 0.2; d.x += d.vx; d.y += d.vy; d.r++;
     if (d.y > GROUND - 8) { d.y = GROUND - 8; d.vy = -2.2; }
     const box = { x:d.x - 7, y:d.y - 7, w:14, h:14 };
-    if (overlap(P, box)) { hurt(d.x, false); d.dead = true; }
-    for (const b of blobs) if (!b.dead && overlap(b, box)) { b.dead = true; d.dead = true; }
-    for (const s of snots) if (!s.dead && overlap(s, box)) { s.dead = true; d.dead = true; }
-    if (d.dead && !overlap(P, box)) { burst(d.x, d.y, 8, ['#141018', '#9ae030', '#6a6080']); addScore(50, d.x, d.y - 8); sfx('stick'); }
+    if (hitShot(box, true)) { d.dead = true; burst(d.x, d.y, 8, ['#141018', '#9ae030', '#6a6080']); addScore(50, d.x, d.y - 8); sfx('stick'); continue; }
+    if (overlap(P, box)) { hurt(d.x, false); d.dead = true; continue; }
     if (d.x < ARENA_X - 20) d.dead = true;
   }
   discs = discs.filter(d => !d.dead);
-}
-function throwPlate(sx, sy, ft, jitter) {
-  const g = 0.15, tx = P.x + P.w / 2 + (Math.random() * 2 - 1) * jitter, ty = P.y + P.h - 4;
-  sticks.push({ x:sx, y:sy, vx:(tx - sx) / ft, vy:(ty - sy - 0.5 * g * ft * ft) / ft, rot:0, bounced:false, harmless:false, plate:true });
-  sfx('toss');
 }
 function updateHeli() {
   const B = boss;
@@ -2480,7 +2474,7 @@ function updateHeli() {
     case 'plates': {
       fly(B.tx, 40 + bob, 0.03);
       const throws = p2 ? [20, 30, 40, 50, 60] : [20, 34, 48];
-      throws.forEach((f, i) => { if (B.t === f) throwPlate(B.x + B.face * 10, B.y + 12, 40 + i * 4, 18); });
+      throws.forEach((f, i) => { if (B.t === f) throwArc(B.x + B.face * 10, B.y + 12, P.y + P.h - 4, 40 + i * 4, 18, true); });
       if (B.t === 18) popText(['PASS THE PLATE!', 'GIVE TILL IT HURTS!', 'TITHE, SON!'][B.qi % 3], B.x, B.y - 26, '#ffd850', 50);
       if (B.t > (p2 ? 84 : 74)) { B.state = 'idle'; B.t = 0; }
       break;
@@ -2537,9 +2531,7 @@ function ampBlast(t) {
   for (const e of enemies) {
     const d = (e.x + e.w / 2) - (t.x + 12);
     if (Math.abs(d) > 230 || e.gone) continue;
-    e.stun = 90; e.vx = Math.sign(d || 1) * 3; e.vy = -2.5; e.flash = 8; e.hp--;
-    if (e.mode === 'charge' || e.mode === 'bang') { e.mode = 'dizzy'; e.mt = 90; }
-    if (e.hp <= 0) killEnemy(e);
+    e.vy = -2.5; hitEnemy(e, 90, 90, Math.sign(d || 1) * 3, true);
   }
 }
 function updateToys() {
@@ -2554,31 +2546,32 @@ function updateNotes() {
     n.by += Math.sign(P.y + 12 - n.by) * 0.35;
     n.y = n.by + Math.sin(n.t * 0.14) * 10;
     const box = { x:n.x - 5, y:n.y - 6, w:10, h:12 };
-    if (overlap(P, box)) { hurt(n.x, false); n.dead = true; }
-    for (const b of blobs) if (!b.dead && overlap(b, box)) { b.dead = true; n.dead = true; }
-    for (const s of snots) if (!s.dead && overlap(s, box)) { s.dead = true; n.dead = true; }
-    for (const c of clouds) if (overlap({ x:c.x - c.r, y:c.y - c.r, w:c.r * 2, h:c.r * 2 }, box)) n.dead = true;
-    if (n.dead && !overlap(P, box)) { burst(n.x, n.y, 8, ['#ffd850', '#ff88cc', '#ffffff']); addScore(50, n.x, n.y - 8); sfx('stick'); }
+    if (hitShot(box, true)) { n.dead = true; burst(n.x, n.y, 8, ['#ffd850', '#ff88cc', '#ffffff']); addScore(50, n.x, n.y - 8); sfx('stick'); continue; }
+    if (overlap(P, box)) { hurt(n.x, false); n.dead = true; continue; }
     if (n.t > 260 || n.x < ARENA_X - 20 || n.x > ARENA_X + W + 20) n.dead = true;
   }
   notes = notes.filter(n => !n.dead);
 }
-function damageBoss(n, x, y) {
+const PHASE2_TEXT = { mom:'NOW SHE\'S MAD!', pastor:'NOT COOL, DUDE!', phono:'SKIPPING!', heli:'ENGINE SMOKING!', drummer:'HE IS ENRAGED!' };
+function damageBoss(n, x) {
+  if (boss.state === 'dying' || boss.state === 'gone') return;
   if (frame - lastBossStop > 14) { hitStop = Math.max(hitStop, 3); lastBossStop = frame; }
   boss.hp -= n; boss.flash = 8; shake = 3; sfx('bossHit'); addScore(100);
-  if (boss.hp <= Math.floor(BOSS_HP / 2) && boss.phase === 1) { boss.phase = 2; popText(boss.kind === 'mom' ? 'NOW SHE\'S MAD!' : boss.kind === 'pastor' ? 'NOT COOL, DUDE!' : boss.kind === 'phono' ? 'SKIPPING!' : boss.kind === 'heli' ? 'ENGINE SMOKING!' : 'HE IS ENRAGED!', x, 120, '#ff5060'); }
+  if (boss.hp <= Math.floor(BOSS_HP / 2) && boss.phase === 1) { boss.phase = 2; popText(PHASE2_TEXT[boss.kind], x, 120, '#ff5060'); }
   if (boss.hp <= 0) {
-    boss.state = 'dying'; boss.t = 0; stopSong(); sticks = []; waves = []; frisbees = []; carts = []; yells = []; notes = []; discs = []; tracts = [];
+    boss.state = 'dying'; boss.t = 0; boss.spot = null; stopSong();
+    sticks = []; waves = []; frisbees = []; carts = []; yells = []; notes = []; discs = []; tracts = [];
     for (const e of enemies) staticPuff(e.x + e.w / 2, e.y + e.h / 2);
-    enemies = []; dazed = []; if (boss.kind === 'pastor') { boss.pose = 'idle'; boss.y = GROUND - 80; boss.air = false; } }
+    enemies = []; dazed = [];
+    if (boss.kind === 'pastor') { boss.pose = 'idle'; boss.y = GROUND - 80; boss.air = false; }
+  }
 }
 function updateMomStuff() {
   for (const f of frisbees) {
-    if (f.dead) continue;
     f.t++; f.x += f.vx; if (f.t > 50) f.vx -= f.dir * 0.12;
-    if (overlap(P, { x:f.x - 6, y:f.y - 3, w:12, h:6 })) { hurt(f.x, false); f.dead = true; }
-    for (const b of blobs) if (!b.dead && overlap(b, { x:f.x - 6, y:f.y - 3, w:12, h:6 })) { b.dead = true; f.dead = true; burst(f.x, f.y, 8, ['#141018', '#9ae030']); addScore(50, f.x, f.y - 8); }
-    for (const s of snots) if (!s.dead && overlap(s, { x:f.x - 6, y:f.y - 3, w:12, h:6 })) { s.dead = true; f.dead = true; burst(f.x, f.y, 8, ['#141018', '#9ae030']); addScore(50, f.x, f.y - 8); }
+    const box = { x:f.x - 6, y:f.y - 3, w:12, h:6 };
+    if (hitShot(box, true)) { f.dead = true; burst(f.x, f.y, 8, ['#141018', '#9ae030']); addScore(50, f.x, f.y - 8); sfx('stick'); continue; }
+    if (overlap(P, box)) { hurt(f.x, false); f.dead = true; continue; }
     if (f.t > 200 || f.x < ARENA_X - 20 || f.x > ARENA_X + W + 20) f.dead = true;
   }
   frisbees = frisbees.filter(f => !f.dead);
@@ -2586,8 +2579,8 @@ function updateMomStuff() {
     c.x += c.vx;
     if (overlap(P, c)) hurt(c.x + 19, false);
     const hitWall = c.x < ARENA_X + 2 || c.x + c.w > ARENA_X + W - 2;
-    for (const b of blobs) if (!b.dead && overlap(b, c)) { b.dead = true; c.hp--; sfx('tvhit'); burst(b.x, b.y, 6, ['#ffffff', '#80c8ff']); }
-    for (const s of snots) if (!s.dead && overlap(s, c)) { s.dead = true; c.hp--; sfx('tvhit'); }
+    for (const b of blobs) if (!b.dead && c.hp > 0 && overlap(b, c)) { b.dead = true; c.hp--; sfx('tvhit'); burst(b.x, b.y, 6, ['#ffffff', '#80c8ff']); }
+    for (const s of snots) if (!s.dead && c.hp > 0 && overlap(s, c)) { s.dead = true; c.hp--; sfx('tvhit'); }
     if (c.hp <= 0 || hitWall) { c.dead = true; sfx('tvdie'); shake = 5; burst(c.x + 19, c.y + 12, 24, ['#ffffff', '#ffd850', '#80c8ff', '#8a5428'], 2.8); if (c.hp <= 0) addScore(200, c.x + 19, c.y - 10); }
   }
   carts = carts.filter(c => !c.dead);
@@ -2606,8 +2599,13 @@ function updateSticks() {
       if (s.bounced || s.harmless) s.dead = true;
       else { s.bounced = true; s.vy = -1.6; s.vx *= 0.45; s.y = Math.floor((s.y + 2) / T) * T - 3; }
     }
-    if (!s.harmless && overlap(P, { x:s.x - 4, y:s.y - 4, w:8, h:8 })) { hurt(s.x, false); s.dead = true; }
-    if (s.y > H || s.x < ARENA_X - 20) s.dead = true;
+    if (!s.harmless && !s.dead) {
+      const box = { x:s.x - 4, y:s.y - 4, w:8, h:8 };
+      const hit = hitShot(box, true);
+      if (hit) { s.harmless = true; s.vx = hit.r ? s.vx * -0.5 : (hit.face || Math.sign(hit.vx)) * 2; s.vy = hit.r ? -2 : -2.5; addScore(50, s.x, s.y - 6); if (!hit.r) sfx('stick'); }
+      else if (overlap(P, box)) { hurt(s.x, false); s.dead = true; }
+    }
+    if (s.y > H || s.x < ARENA_X - 20 || s.x > ARENA_X + W + 20) s.dead = true;
   }
   sticks = sticks.filter(s => !s.dead);
 }
