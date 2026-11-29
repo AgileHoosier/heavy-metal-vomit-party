@@ -531,7 +531,7 @@ function update() {
       if (pressed.left || pressed.right) { stateT = 0; const n = FLOOR_ORDER.length; startFloor = FLOOR_ORDER[(FLOOR_ORDER.indexOf(startFloor) + (pressed.right ? 1 : n - 1)) % n]; syncFloorBadges(); sfx('select'); }
       if (pressed.start || pressed.jump || pressed.fire) {
         auInit(); sfx('select'); newSeed(); loadLevel(startFloor); startRun();
-        if (startFloor === 'b1') { runScenes(INTRO, () => toFloorCard()); playSong('title'); } else toFloorCard();
+        if (startFloor === 'b1') { runScenes(INTRO, () => toFloorCard()); } else toFloorCard();
       }
       break;
     case 'scene': updateScene(); break;
@@ -539,7 +539,7 @@ function update() {
       if (stateT > 160 || (stateT > 30 && (pressed.start || pressed.jump))) { state = 'play'; stateT = 0; syncFloorBadges(); playSong(L.song); }
       break;
     case 'play':
-      if (pressed.start) { state = 'pause'; pauseIdx = 0; sfx('pause'); auHold(); break; }
+      if (pressed.start) { state = 'pause'; pauseIdx = 0; for (const k of ACTS) frozenPress[k] = 0; sfx('pause'); auHold(); break; }
       updatePlay(); break;
     case 'pause':
       if (pressed.up || pressed.down) { pauseIdx = (pauseIdx + (pressed.down ? 1 : 2)) % 3; sfx('select'); }
@@ -573,7 +573,7 @@ function toFloorCard() { state = 'floorcard'; stateT = 0; stopSong(); syncFloorB
 function respawn() {
   if (P.safeX !== undefined) { P.x = P.safeX; P.y = P.safeY; }
   else { const cp = lamps[cpIndex]; P.x = cp.x + 16; P.y = groundYAt(P.x + 6, P.h); }
-  P.vx = 0; P.vy = 0; P.inv = 130; P.face = 1; P.belly = Math.max(P.belly, 50);
+  P.vx = 0; P.vy = 0; P.inv = 130; P.face = 1; P.belly = Math.max(P.belly, 50); wind = 0; smite = null;
   P.fartJumped = false; P.coyote = 0; P.jumpBuf = 0; P.bounceT = 0;
   cam = Math.max(0, Math.min(P.x - 140, COLS * T - W));
   blobs = []; snots = []; sticks = []; tracts = []; waves = [];
@@ -595,6 +595,7 @@ function updateWeather() {
     }
   }
   if (flashT > 0) flashT--;
+  for (let tx = Math.floor(cam / T), end = tx + W / T + 1; tx <= end; tx++) if (frame % 12 === tx % 12) for (let ty = 1; ty < ROWS; ty++) if (tileT(tx, ty) === 4 && tileT(tx, ty + 1) !== 4) parts.push({ x:tx * T + 8, y:ty * T - 2, vx:0.3 + wind * 0.8, vy:-0.5, life:60, c:'#4a4458', g:-0.003 });
   windT = (windT + 1) % 480;
   if (windT === 300) windDir = Math.random() < 0.5 ? -1 : 1;
   wind = !camLock && windT >= 360 ? windDir * 0.6 * Math.sin((windT - 360) / 120 * Math.PI) : 0;
@@ -1046,7 +1047,7 @@ function throwArc(sx, sy, ty, ft, jitter, plate) {
 }
 function openDoor(song, msg, c, y, life) {
   const b = boss;
-  playSong('win', () => { if (boss !== b) return; doorOpen = true; if (state === 'play') { playSong(song); popText(msg, DOOR_X + 18, y, c, life); } });
+  playSong('win', () => { if (boss !== b) return; doorOpen = true; if (state === 'play' || state === 'pause') { playSong(song); popText(msg, DOOR_X + 18, y, c, life); } });
 }
 const BOSS_UPD = { heli:updateHeli, phono:updatePhono, pastor:updatePastor, mom:updateMom, drummer:updateDrummer };
 function updateBoss() { BOSS_UPD[boss.kind](); }
@@ -1207,7 +1208,8 @@ function updatePastor() {
 }
 function updatePhono() {
   const B = boss;
-  if (B.state === 'wait' || B.state === 'gone') return;
+  if (B.state === 'wait') return;
+  if (B.state === 'gone') { if (frame % 10 === 0) parts.push({ x:B.x + 30 + Math.random() * 10, y:GROUND - 26, vx:0, vy:-0.6, life:50, c:'#4a4458', g:-0.003 }); return; }
   B.t++; if (B.flash > 0) B.flash--;
   const p2 = B.phase === 2, pcx = P.x + P.w / 2;
   const rest = { x:B.x + 26, y:B.y - 10 };
