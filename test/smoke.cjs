@@ -2,6 +2,14 @@ const assert = require('assert');
 const { G, step, save } = require('./headless.cjs');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+// stand the player on this floor's record pickup and let the game collect it
+function collectRecord(floor) {
+  const k = G.pickups.find(p => p.type === 'record');
+  assert.ok(k && !k.taken && !G.P.record, floor + ' should have an uncollected record');
+  G.P.x = k.x; G.P.y = k.y + k.h - G.P.h; G.P.vy = 0; G.cam = Math.max(0, k.x - 140);
+  step();
+  assert.ok(k.taken && G.P.record, floor + ' record pickup should be collected on touch');
+}
 async function bossRun(label, standOff) {
   const P = G.P; P.x = G.P.x; let guard = 0;
   while (G.boss.state !== 'gone' && G.state === 'play' && guard++ < 9000) {
@@ -37,7 +45,7 @@ async function bossRun(label, standOff) {
   for (let i = 0; i < 170; i++) step();
   assert.strictEqual(G.state, 'play', 'B1 should start');
   save('b1-start');
-  G.P.record = true;
+  collectRecord('B1');
   G.P.x = 2470; G.P.y = 0;
   for (let i = 0; i < 40; i++) step({ right:1 });
   await bossRun('b1', 100);
@@ -45,7 +53,7 @@ async function bossRun(label, standOff) {
   for (let i = 0; i < 170; i++) step();
   assert.strictEqual(G.state, 'play', 'B1 clear should continue into 1F');
   save('f1-start');
-  G.P.record = true;
+  collectRecord('1F');
   G.P.x = 2730; G.P.y = 0;
   for (let i = 0; i < 40; i++) step({ right:1 });
   await bossRun('f1', 90);

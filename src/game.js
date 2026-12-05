@@ -86,16 +86,19 @@ const keysDown = new Set();
 const syncKbd = a => { kbd[a] = 0; for (const c of keysDown) if (KEYMAP[c] === a) { kbd[a] = 1; break; } };
 const btnKey = e => e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter');
 const modKey = e => e.ctrlKey || e.metaKey || e.altKey;
+const releaseKeys = () => { keysDown.clear(); for (const a of ACTS) kbd[a] = 0; };
 addEventListener('keydown', e => {
+  if (e.metaKey) { releaseKeys(); return; }
   if (modKey(e) || btnKey(e)) return;
   if (e.code === 'KeyM') { if (e.repeat) return; auInit(); setSound(!AU.on); return; }
   const a = KEYMAP[e.code]; if (a) { e.preventDefault(); if (e.repeat && !keysDown.has(e.code)) return; keysDown.add(e.code); kbd[a] = 1; auInit(); }
 });
 addEventListener('keyup', e => {
+  if (e.code === 'MetaLeft' || e.code === 'MetaRight') { releaseKeys(); return; }
   const a = KEYMAP[e.code];
   if (a) { const was = keysDown.delete(e.code); syncKbd(a); if (was && !modKey(e) && !btnKey(e)) e.preventDefault(); }
 });
-addEventListener('blur', () => { keysDown.clear(); screenTouches.clear(); for (const a of ACTS) kbd[a] = touch[a] = 0; });
+addEventListener('blur', () => { releaseKeys(); screenTouches.clear(); for (const a of ACTS) touch[a] = 0; });
 function pollInput() {
   const gp = {};
   try {
@@ -844,7 +847,7 @@ function updateMosher(e) {
 function updateSheet(e) {
   e.mt++;
   const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
-  if (e.stun > 0) { e.stun--; e.vx *= 0.85; e.vy = (e.by - e.y) * 0.05; if (e.mode === 'swoop') { e.mode = 'walk'; e.cd = 80; } }
+  if (e.stun > 0) { e.stun--; e.vx *= 0.85; e.vy = (e.by - e.y) * 0.05; if (e.mode === 'swoop' || e.mode === 'warn') { e.mode = 'walk'; e.cd = 80; } }
   else if (e.mode === 'warn') {
     e.vx *= 0.85; e.vy = (e.by - 6 - e.y) * 0.1;
     if (e.mt > 30) { e.mode = 'swoop'; e.mt = 0; e.ty = Math.min(GROUND - e.h, P.y + 8); sfx('whip'); }

@@ -1,4 +1,4 @@
-// Regression tests for the red-team findings in FINDINGS.md. Each test is named after its finding ID.
+// Regression tests for fixed bugs. Each test is named after its finding ID.
 // Run against another build with: HMVP_HTML=/path/to/index.html node test/regress.cjs
 const assert = require('assert');
 
@@ -74,8 +74,8 @@ const tests = {
     assert.strictEqual(peek('touch.jump'), 0, 'touch.jump stuck at 1');
   },
 
-  'R4 SOUND and CRT buttons hand focus back to the game screen'() {
-    for (const id of ['snd', 'crt']) {
+  'R4 SOUND, CRT and FULLSCREEN buttons hand focus back to the game screen (CR3)'() {
+    for (const id of ['snd', 'crt', 'fs']) {
       const before = els.screen.focusCount;
       events.el(id, 'click'); events.el(id, 'click');
       assert.ok(els.screen.focusCount > before, `#${id} click left focus on the button`);
@@ -453,6 +453,43 @@ const tests = {
     const sink = rects('f1', [0, 0, 0], 320).filter(r => r.x >= 60 && r.x <= 90 && r.y >= 150 && r.y <= 180);
     assert.strictEqual(Math.max(...sink.map(r => r.y + r.h)), 11 * T, 'sink faucet/dish must sit on the counter top');
     assert.ok(sink.filter(r => r.c === '#c8c4d4' && r.w === 4).every(r => r.y + r.h === 11 * T), 'faucet stem must reach the counter');
+  },
+
+  'CR2 held Enter/Space repeat after a toolbar button click does not trigger game input'() {
+    G.goto('b1', { seed:1, pick:[0, 0, 0] }); G.update();
+    const btn = { tagName:'BUTTON' };
+    events.window('keydown', { code:'Enter', target:btn });
+    events.el('snd', 'click');
+    events.window('keydown', { code:'Enter', target:els.screen, repeat:true });
+    G.update();
+    assert.strictEqual(G.state, 'play', 'repeated Enter after toolbar click paused the game');
+    assert.strictEqual(G.kbd.start, 0, 'repeated Enter stuck kbd.start');
+    events.window('keyup', { code:'Enter', target:els.screen });
+    events.window('keydown', { code:'Enter', target:els.screen });
+    G.update();
+    assert.strictEqual(G.state, 'pause', 'fresh Enter after release should still pause');
+    events.window('keyup', { code:'Enter', target:els.screen });
+  },
+
+  'CR5 a bedsheet ghost stunned mid-warning does not swoop the moment the stun ends'() {
+    G.goto('f2', { seed:1, pick:[0, 0, 0, 0] }); G.update();
+    const e = peek("makeEnemy('sheet', G.P.x + 80)");
+    G.enemies.length = 0; G.enemies.push(e);
+    e.mode = 'warn'; e.mt = 20; e.stun = 30; e.cd = 0;
+    for (let i = 0; i < 31; i++) { G.P.inv = 999; peek('updateSheet')(e); }
+    assert.notStrictEqual(e.mode, 'swoop', 'ghost swooped straight out of the stun with no fresh warning');
+    assert.strictEqual(e.mode, 'walk', 'a stun during the warning should cancel it');
+  },
+
+  'CR6 Cmd chords on macOS cannot leave a movement key stuck down'() {
+    G.goto('b1', { seed:1, pick:[0, 0, 0] }); G.update();
+    events.window('keydown', { code:'ArrowRight', target:els.screen });
+    assert.strictEqual(G.kbd.right, 1);
+    events.window('keydown', { code:'MetaLeft', metaKey:true, target:els.screen });
+    // macOS drops the ArrowRight keyup while Cmd is held
+    events.window('keyup', { code:'MetaLeft', target:els.screen });
+    assert.strictEqual(G.kbd.right, 0, 'kbd.right stuck after a Cmd chord');
+    assert.strictEqual(peek('keysDown.size'), 0, 'a key stayed recorded as held');
   },
 };
 
