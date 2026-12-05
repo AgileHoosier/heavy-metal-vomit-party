@@ -1,4 +1,3 @@
-// Lets the demo autopilot play the whole game headless, intro to THE END, then checks a key press hands control back.
 const assert = require('assert');
 const { G, step } = require('./headless.cjs');
 const wait = ms => new Promise(r => setTimeout(r, ms));

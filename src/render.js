@@ -1,28 +1,44 @@
-/* =========================================================
-   RENDER
-   ========================================================= */
+const TAU = Math.PI * 2;
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
-function disc(cx, cy, r, c) { ctx.fillStyle = c; for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r * r - dy * dy)); ctx.fillRect(Math.round(cx) - hw, Math.round(cy) + dy, hw * 2 + 1, 1); } }
+function frameBox(x, y, w, h, bg, bd) {
+  rect(x, y, w, h, bg); rect(x, y, w, 1, bd); rect(x, y + h - 1, w, 1, bd); rect(x, y, 1, h, bd); rect(x + w - 1, y, 1, h, bd);
+}
+function disc(cx, cy, r, c) {
+  r = Math.round(r); if (r < 0) return;
+  const x0 = Math.round(cx), y0 = Math.round(cy), r2 = r * r;
+  ctx.fillStyle = c;
+  for (let dy = -r; dy <= r; dy++) { const hw = Math.floor(Math.sqrt(r2 - dy * dy)); ctx.fillRect(x0 - hw, y0 + dy, hw * 2 + 1, 1); }
+}
 function bands(x, y, w, h, cols) { const n = cols.length; for (let i = 0; i < n; i++) rect(x, y + Math.floor(h * i / n), w, Math.ceil(h / n) + 1, cols[i]); }
-let lights = [];
+const vhash = n => mixSeed(n) / 4294967296;
+let shufSeed = -1;
+const shufCache = new Map();
+function cachedShuffle(arr, salt) {
+  if (shufSeed !== runSeed) { shufSeed = runSeed; shufCache.clear(); }
+  let m = shufCache.get(arr); if (!m) shufCache.set(arr, m = {});
+  return m[salt] || (m[salt] = seedShuffle(arr, salt));
+}
+const lights = [];
 const pair_SNOT = pair(SNOT);
-const light = (x, y, r, c, a = 0.22) => lights.push({ x, y, r, c, a });
+const light = (x, y, r, c, a = 0.22) => {
+  if (x + r < 0 || x - r > W || y + r < 0 || y - r > H) return;
+  lights.push({ x, y, r, c, a });
+};
 
-/* ---------- lighting: darkness with banded light pools, plus colored glow ---------- */
 const [LM, lmx] = canvasOf(W, H);
 function drawLighting(dark = 0.6) {
   lmx.globalCompositeOperation = 'source-over';
   lmx.clearRect(0, 0, W, H);
   lmx.fillStyle = `rgba(14,4,28,${dark})`; lmx.fillRect(0, 0, W, H);
   lmx.globalCompositeOperation = 'destination-out';
-  for (const L of lights) for (let k = 4; k >= 1; k--) { lmx.fillStyle = 'rgba(0,0,0,0.24)'; lmx.beginPath(); lmx.arc(L.x, L.y, L.r * k / 4, 0, 7); lmx.fill(); }
+  lmx.fillStyle = 'rgba(0,0,0,0.24)';
+  for (const L of lights) for (let k = 4; k >= 1; k--) { lmx.beginPath(); lmx.arc(L.x, L.y, L.r * k / 4, 0, TAU); lmx.fill(); }
   ctx.drawImage(LM, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
-  for (const L of lights) if (L.c) for (let k = 3; k >= 1; k--) { ctx.globalAlpha = L.a * 0.16; ctx.fillStyle = L.c; ctx.beginPath(); ctx.arc(L.x, L.y, L.r * k / 3 * 0.8, 0, 7); ctx.fill(); }
+  for (const L of lights) if (L.c) { ctx.globalAlpha = L.a * 0.16; ctx.fillStyle = L.c; for (let k = 3; k >= 1; k--) { ctx.beginPath(); ctx.arc(L.x, L.y, L.r * k / 3 * 0.8, 0, TAU); ctx.fill(); } }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
-/* ---------- wall decor (parallax 0.6) ---------- */
 const WALL_DECOR = [
   { t:'banner', x:110, y:52, str:'VOMITRON', c:'#ff70c0' }, { t:'window', x:250 }, { t:'penta', x:360, y:70 },
   { t:'goat', x:460, y:58 }, { t:'graffiti', x:540, y:128, str:'HAIL PUKE', c:'#c8ff3c' }, { t:'poster', x:640, i:2 },
@@ -31,6 +47,7 @@ const WALL_DECOR = [
   { t:'banner', x:1360, y:52, str:'DOOM PIZZA', c:'#80c8ff' }, { t:'poster', x:1470, i:1 }, { t:'bigpenta', x:1678, y:64 },
   { t:'banner', x:1678, y:42, str:'BLOOD GOAT', c:'#ff5040', center:true },
 ];
+const GRAFFITI = ['HAIL PUKE', 'MOSH OR DIE', 'DEWEY SUX', 'PIZZA = LIFE', 'NOT A GATEWAY FOOD', 'BARF 4 EVER', 'VOMITRON RULEZ', 'FREE ROXY', 'SEND NO MONEY'];
 const POSTER = [
   { bg:'#ff70c0', inner:'#1a0a20', icon:'skull' }, { bg:'#80c8ff', inner:'#0a1020', icon:'bolt' }, { bg:'#f4f0ff', inner:'#140810', icon:'cross' },
 ];
@@ -48,6 +65,16 @@ const PENTA = (() => {
 const CROSS_INV = paint(10, 14, g => { g.rect(4, 0, 2, 14, '#e02818'); g.rect(1, 9, 8, 2, '#e02818'); }, null);
 const SKULL = paint(12, 12, g => { g.ell(6, 5, 5, 4, '#f4f0e8'); g.rect(3, 8, 6, 3, '#f4f0e8'); g.rect(3, 4, 2, 2, '#140810'); g.rect(7, 4, 2, 2, '#140810'); g.px(6, 7, '#140810'); g.px(4, 10, '#140810'); g.px(6, 10, '#140810'); g.px(8, 10, '#140810'); }, null);
 const BOLT = paint(10, 14, g => { g.line(7, 0, 2, 7, '#ffd850', 2); g.line(2, 7, 8, 7, '#ffd850', 2); g.line(8, 7, 3, 13, '#ffd850', 2); }, null);
+const POSTER_ICON = { skull:SKULL, bolt:BOLT, cross:CROSS_INV };
+function drawPoster(x, i) {
+  const p = POSTER[i], y = 70, spr = POSTER_ICON[p.icon];
+  rect(x, y, 30, 40, p.bg); rect(x + 2, y + 2, 26, 36, p.inner); rect(x + 2, y + 2, 26, 1, '#ffffff');
+  ctx.drawImage(spr, x + 9, y + 8);
+  rect(x + 5, y + 27, 20, 2, p.bg); rect(x + 7, y + 31, 16, 1, p.bg);
+}
+function drawArchway(x) {
+  rect(x, HUD + 9, 20, GROUND - HUD - 9, '#e8dcc0'); rect(x + 2, HUD + 9, 2, GROUND - HUD - 9, '#ffffff'); rect(x + 16, HUD + 9, 4, GROUND - HUD - 9, '#b8a888');
+}
 
 function drawBanner(x, y, str, col) {
   const w = str.length * 8 + 16;
@@ -59,41 +86,51 @@ function drawBanner(x, y, str, col) {
 }
 const HERO_TURBO = tintSet(HERO, '#40e0ff', 0.3);
 const FLOOR_ZONE = tx => L.zone ? L.zone(tx) : null;
+const BANNED = ['ROCK', 'DICE', 'LAVA', 'SKATES', 'BLACK', 'MTV', 'MULLETS', 'FUN', 'SODA', 'PINBALL', 'SMILES', 'POGS', 'NOISE'];
 const DECOR_F1 = [
   { t:'cabinets', x:96, w:90 }, { t:'clock', x:205 }, { t:'cabinets', x:300, w:120 }, { t:'window', x:470 }, { t:'banned', x:600 },
   { t:'cabinets', x:780, w:110 }, { t:'streamers', x:900, w:160 },
-  { t:'partybanner', x:1060 }, { t:'window', x:1180 }, { t:'portrait', x:1240 }, { t:'photos', x:1420 }, { t:'streamers', x:1500, w:220 },
+  { t:'partybanner', x:1060 }, { t:'dancers', x:1120, w:180 }, { t:'dancers', x:1980, w:140 }, { t:'window', x:1180 }, { t:'portrait', x:1240 }, { t:'photos', x:1420 }, { t:'streamers', x:1500, w:220 },
   { t:'window', x:1700 }, { t:'portrait', x:1840 }, { t:'partybanner', x:1990 }, { t:'streamers', x:2100, w:140 },
   { t:'trophies', x:2290 }, { t:'pure', x:2420 }, { t:'banned', x:2560 }, { t:'portrait', x:2760 }, { t:'window', x:2860 },
 ];
 const DECOR_F2 = [
-  { t:'photos', x:110 }, { t:'window', x:250 }, { t:'stitch', x:420 }, { t:'portrait', x:560 }, { t:'window', x:660 },
-  { t:'stars', x:780, w:820 }, { t:'unicorn', x:860 }, { t:'list', x:1020, title:'CHORES', items:['PRAY', 'TITHE', 'NO MTV', 'NO FUN', 'PRAY'], c:'#3048c0' },
+  { t:'photos', x:110 }, { t:'window', x:250 }, { t:'closets', x:470 }, { t:'stitch', x:600 }, { t:'window', x:700 },
+  { t:'stars', x:780, w:820 }, { t:'starword', x:1000 }, { t:'unicorn', x:860 }, { t:'list', x:1020, title:'CHORES', items:['PRAY', 'TITHE', 'NO MTV', 'NO FUN', 'PRAY'], c:'#3048c0' },
   { t:'window', x:1200 }, { t:'boyband', x:1330 }, { t:'unicorn', x:1480 },
   { t:'mirror', x:1700 }, { t:'mirror', x:1880 },
-  { t:'keepout', x:2080 }, { t:'banner', x:2130, str:'VOMITRON', c:'#ff70c0' }, { t:'poster', x:2300, i:0 }, { t:'window', x:2380 }, { t:'banner', x:2470, str:'SKULLDRIFT', c:'#ffd850' },
+  { t:'keepout', x:2080 }, { t:'banner', x:2130, pool:true, c:'#ff70c0' }, { t:'poster', x:2300, i:0 }, { t:'window', x:2380 }, { t:'banner', x:2470, pool:true, c:'#ffd850' },
   { t:'poster', x:2640, i:1 }, { t:'poster', x:2700, i:2 },
   { t:'portrait', x:2860 }, { t:'pure', x:2940 }, { t:'portrait', x:3040 },
 ];
+const LABELS = ['XMAS', 'BABY CLOTHES', 'CONFISCATED', 'BURN LATER', 'PLEDGES', 'DO NOT PLAY', 'DAD\'S MULLET WIG', 'TAX RETURNS 1979', 'SATANIC? (CHECK)', 'MOM\'S PERM KIT', 'CASSETTES (EVIL)', 'BELL BOTTOMS'];
 const DECOR_F3 = [
-  { t:'roundwin', x:200 }, { t:'stencil', x:330, str:'XMAS' }, { t:'roundwin', x:700 }, { t:'stencil', x:880, str:'BABY CLOTHES' },
-  { t:'stencil', x:1240, str:'CONFISCATED' }, { t:'roundwin', x:1450 }, { t:'stencil', x:1620, str:'CONFISCATED' }, { t:'stencil', x:1900, str:'BURN LATER' },
-  { t:'pure', x:2180 }, { t:'roundwin', x:2440 }, { t:'stencil', x:2560, str:'PLEDGES' }, { t:'stencil', x:2760, str:'DO NOT PLAY' }, { t:'roundwin', x:2960 },
+  { t:'cobweb', x:20 }, { t:'roundwin', x:200 }, { t:'stencil', x:330, i:0 }, { t:'cobweb', x:520 }, { t:'roundwin', x:700 }, { t:'stencil', x:880, i:1 },
+  { t:'stencil', x:1240, i:2 }, { t:'cobweb', x:1300 }, { t:'roundwin', x:1450 }, { t:'stencil', x:1620, i:3 }, { t:'stencil', x:1900, i:4 }, { t:'cobweb', x:2050 },
+  { t:'pure', x:2180 }, { t:'roundwin', x:2440 }, { t:'stencil', x:2560, i:5 }, { t:'cobweb', x:2700 }, { t:'stencil', x:2760, i:6 }, { t:'roundwin', x:2960 },
 ];
+const BANDS = ['VOMITRON', 'SKULLDRIFT', 'DOOM PIZZA', 'BLOOD GOAT', 'MOSHZILLA', 'GRAVY TRAIN', 'HELLMOUTH', 'CHORE WAR'];
+const MIRRORS = [['YENOM', 'DNES'], ['YEWED', 'YEBO'], ['EKUP', 'SELUR'], ['HSULF', 'EM'], ['TI SI', 'GNOL']];
 const HOUSE_CFG = {
   f1:{ walls:[[960, KITCHEN_WALL], [2240, LIVING_WALL], [1e9, DEN_WALL]], decor:DECOR_F1, fixtures:[180, 560, 900, 1300, 1700, 2100, 2500, 2860], fix:'#fff0c0', molding:['#f0e8d8', '#c8b898', '#8a7a5a'] },
   f2:{ walls:[[768, HALL_WALL], [1600, SIS_WALL], [2048, BATH_WALL], [2816, TEEN_WALL], [1e9, MASTER_WALL]], decor:DECOR_F2,
        fixtures:[200, 560, 1000, 1400, 1840, 2900, 3060], fix:'#fff0c0', molding:['#e8e0d0', '#b8a888', '#6a5a3a'], doorways:[768, 1600, 2048, 2816] },
   f3:{ walls:[[1e9, ATTIC_WALL]], decor:DECOR_F3, fixtures:[120, 420, 760, 1100, 1380, 1700, 2000, 2300, 2620, 2940, 3120], fix:'#ffd890', molding:['#24160a', '#3a2614', '#140a04'], bulbs:true },
 };
+const STREAMER_C = ['#ff60c0', '#60e8ff', '#ffd850'];
+const BALLOON_C = ['#e02838', '#40c0ff', '#ffd850'];
+const PENNANT_C = ['#ff60c0', '#60e8ff', '#ffd850', '#c8ff3c'];
+const RAINBOW_C = ['#ff6060', '#ffc040', '#f8f060', '#60e080', '#6090ff'];
+const STRING_C = ['#ff4030', '#ffc030', '#60ff90', '#40c0ff', '#ff60c0'];
+const BULB_GELS = ['#ffd890', '#ff90d0', '#90d8ff', '#c8a8ff'];
+const CANDLE_SPEC = [[0, 10, '#f4f0e8'], [5, 7, '#c02030'], [9, 14, '#f4f0e8'], [14, 6, '#c02030'], [18, 9, '#d8d4c8']];
 function drawHouseWall(cx) {
   const cfg = HOUSE_CFG[L.id], x0 = Math.floor(cx / 64) * 64;
   for (let wx = x0; wx < cx + W + 64; wx += 64) ctx.drawImage(cfg.walls.find(w => wx < w[0])[1], wx - cx, HUD);
-  // crown molding + ceiling
   rect(0, HUD, W, 6, cfg.molding[0]); rect(0, HUD + 6, W, 2, cfg.molding[1]); rect(0, HUD + 8, W, 1, cfg.molding[2]);
   for (const dx of cfg.doorways || []) {
     const x = dx - cx; if (x < -40 || x > W + 40) continue;
-    rect(x - 10, HUD + 9, 20, GROUND - HUD - 9, '#e8dcc0'); rect(x - 8, HUD + 9, 2, GROUND - HUD - 9, '#ffffff'); rect(x + 6, HUD + 9, 4, GROUND - HUD - 9, '#b8a888');
+    drawArchway(x - 10);
   }
   for (const d of cfg.decor) {
     const x = Math.round(d.x - cx);
@@ -113,15 +150,22 @@ function drawHouseWall(cx) {
       case 'banned': {
         rect(x, 66, 64, 76, '#f8f4e4'); rect(x, 66, 64, 12, '#c02030');
         text('BANNED', x + 32, 68, '#ffffff', { align:'center' });
-        ['ROCK', 'DICE', 'LAVA LAMPS', 'SKATES', 'BLACK'].forEach((w, i) => { text(w, x + 6, 84 + i * 11, '#3a3020'); rect(x + 4, 87 + i * 11, w.length * 8 + 4, 1, '#c02030'); });
+        const list = cachedShuffle(BANNED, d.x);
+        for (let i = 0; i < 5; i++) { const w = list[i]; text(w, x + 6, 84 + i * 11, '#3a3020'); rect(x + 4, 87 + i * 11, w.length * 8 + 4, 1, '#c02030'); }
         break;
       }
       case 'streamers':
-        for (let i = 0; i < d.w; i += 4) { const y = HUD + 10 + Math.round(Math.sin(i / d.w * Math.PI) * 14); rect(x + i, y, 4, 2, ['#ff60c0', '#60e8ff', '#ffd850'][(i / 4) % 3]); }
-        for (let i = 10; i < d.w; i += 40) { disc(x + i, HUD + 30 + (i % 3) * 4, 5, ['#e02838', '#40c0ff', '#ffd850'][(i / 40 | 0) % 3]); rect(x + i, HUD + 36 + (i % 3) * 4, 1, 12, '#c8c4d4'); }
+        for (let i = 0; i < d.w; i += 4) { const y = HUD + 10 + Math.round(Math.sin(i / d.w * Math.PI) * 14); rect(x + i, y, 4, 2, STREAMER_C[(i / 4) % 3]); }
+        for (let i = 10; i < d.w; i += 40) { disc(x + i, HUD + 30 + (i % 3) * 4, 5, BALLOON_C[(i / 40 | 0) % 3]); rect(x + i, HUD + 36 + (i % 3) * 4, 1, 12, '#c8c4d4'); }
+        break;
+      case 'dancers':
+        for (let i = 0; i < d.w; i += 26) {
+          const bx = x + i, hop = ((frame >> 3) + i) % 4 < 2 ? 2 : 0, arm = ((frame >> 4) + i) & 1;
+          ctx.globalAlpha = 0.35; disc(bx + 6, 126 - hop, 5, '#2a1408'); rect(bx + 2, 131 - hop, 9, 18, '#2a1408'); rect(bx + (arm ? -3 : 10), 120 - hop, 2, 12, '#2a1408'); rect(bx + 3, 149 - hop, 3, 10, '#2a1408'); rect(bx + 8, 149, 3, 10, '#2a1408'); ctx.globalAlpha = 1;
+        }
         break;
       case 'partybanner':
-        for (let i = 0; i < 8; i++) { const bx = x + i * 14, by = 54 + Math.round(Math.sin(i / 7 * Math.PI) * 6); ctx.fillStyle = ['#ff60c0', '#60e8ff', '#ffd850', '#c8ff3c'][i % 4]; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 12, by); ctx.lineTo(bx + 6, by + 12); ctx.fill(); }
+        for (let i = 0; i < 8; i++) { const bx = x + i * 14, by = 54 + Math.round(Math.sin(i / 7 * Math.PI) * 6); ctx.fillStyle = PENNANT_C[i % 4]; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 12, by); ctx.lineTo(bx + 6, by + 12); ctx.fill(); }
         text('PARTY!', x + 56, 72, '#ffd850', { align:'center', shadow:'#000' }); break;
       case 'portrait':
         ctx.drawImage(FRAME_DEWEY, x, 64);
@@ -149,7 +193,7 @@ function drawHouseWall(cx) {
         break;
       case 'unicorn':
         rect(x, 66, 40, 50, '#ffffff'); rect(x + 2, 68, 36, 46, '#a8d8ff');
-        for (let i = 0; i < 5; i++) rect(x + 2, 100 + i * 2, 36, 2, ['#ff6060', '#ffc040', '#f8f060', '#60e080', '#6090ff'][i]);
+        for (let i = 0; i < 5; i++) rect(x + 2, 100 + i * 2, 36, 2, RAINBOW_C[i]);
         disc(x + 20, 86, 8, '#ffffff'); rect(x + 14, 90, 12, 10, '#ffffff'); rect(x + 24, 72, 2, 8, '#ffd850'); rect(x + 22, 84, 2, 2, '#ff60c0'); rect(x + 12, 80, 4, 8, '#ff88cc'); break;
       case 'list':
         rect(x, 66, 64, 76, '#f8f4e4'); rect(x, 66, 64, 12, d.c);
@@ -158,34 +202,41 @@ function drawHouseWall(cx) {
         break;
       case 'boyband':
         rect(x, 62, 60, 70, '#40c0ff'); rect(x + 2, 64, 56, 66, '#ffe0f0');
-        for (let i = 0; i < 4; i++) { const bx = x + 8 + i * 13; disc(bx + 2, 84, 4, '#f0c8a0'); rect(bx - 2, 78, 9, 4, ['#3a2010', '#e8c060', '#3a2010', '#8a5428'][i]); rect(bx - 2, 90, 9, 18, ['#ff60c0', '#ffd850', '#60e8ff', '#c8ff3c'][i]); }
+        for (let i = 0; i < 4; i++) { const bx = x + 8 + i * 13; disc(bx + 2, 84, 4, '#f0c8a0'); rect(bx - 2, 78, 9, 4, ['#3a2010', '#e8c060', '#3a2010', '#8a5428'][i]); rect(bx - 2, 90, 9, 18, PENNANT_C[i]); }
         text('THE GOOD', x + 30, 112, '#c02848', { align:'center' }); text('BOYS', x + 30, 121, '#c02848', { align:'center' }); break;
       case 'mirror':
         rect(x, 70, 56, 50, '#c8c4d4'); rect(x + 3, 73, 50, 44, '#90b0c8'); rect(x + 6, 76, 10, 2, '#ffffff'); rect(x + 6, 80, 4, 2, '#ffffff');
-        text(d.x < 1800 ? 'YENOM' : 'YEWED', x + 28, 86, '#e02838', { align:'center' }); text(d.x < 1800 ? 'DNES' : 'YEBO', x + 28, 98, '#e02838', { align:'center' });
+        { const m = cachedShuffle(MIRRORS, 3)[d.x < 1800 ? 0 : 1]; text(m[0], x + 28, 86, '#e02838', { align:'center' }); text(m[1], x + 28, 98, '#e02838', { align:'center' }); }
         light(x + 28, 96, 30, '#c0e0ff', 0.12); break;
       case 'keepout':
         rect(x, 80, 40, 28, '#ffd850'); rect(x + 2, 82, 36, 24, '#141018'); text('KEEP', x + 20, 85, '#ffd850', { align:'center' }); text('OUT', x + 20, 96, '#ff5060', { align:'center' }); break;
-      case 'banner': drawBanner(x, 52, d.str, d.c); break;
+      case 'banner': drawBanner(x, 52, d.pool ? cachedShuffle(BANDS, 7)[d.x > 2300 ? 1 : 0] : d.str, d.c); break;
+      case 'closets':
+        for (const c of [29, 32, 35]) {
+          const dx = Math.round(c * T - 4 - cx), open = spawns.some(s => s.o && s.o.closet === c && s.done);
+          rect(dx - 2, GROUND - 66, 28, 66, '#c8b898'); rect(dx, GROUND - 64, 24, 64, open ? '#0a0610' : '#e8dcc0');
+          if (!open) { rect(dx + 2, GROUND - 60, 20, 26, '#d8ccb0'); rect(dx + 2, GROUND - 30, 20, 26, '#d8ccb0'); rect(dx + 19, GROUND - 34, 2, 3, '#c8a040'); }
+          else { rect(dx + 7, GROUND - 46, 2, 1, '#c8ff3c'); rect(dx + 13, GROUND - 46, 2, 1, '#c8ff3c'); }
+        }
+        break;
+      case 'starword':
+        ctx.globalAlpha = (frame >> 5) & 1 ? 0.5 : 0.35; text('VOMITRON', x, 44, '#c8ffb0'); ctx.globalAlpha = 1; break;
       case 'roundwin':
         disc(x, 80, 20, '#5a3a20'); disc(x, 80, 17, '#0e1440'); rect(x - 17, 79, 34, 2, '#5a3a20'); rect(x - 1, 63, 2, 34, '#5a3a20');
         rect(x + 6, 70, 2, 2, '#f4ecd0'); rect(x - 9, 86, 1, 1, '#ffffff');
+        ctx.globalAlpha = 0.07; ctx.fillStyle = '#c0d0ff'; ctx.beginPath(); ctx.moveTo(x - 14, 90); ctx.lineTo(x + 14, 90); ctx.lineTo(x + 60, GROUND); ctx.lineTo(x + 10, GROUND); ctx.fill(); ctx.globalAlpha = 1;
+        for (let k = 0; k < 9; k++) { const t = (frame * 0.2 + k * 37) % 100, mx = x + 4 + t * 0.45 + Math.sin((frame + k * 50) * 0.02) * 6, my = 96 + t * 1.05; rect(mx + (my - 96) * 0.25, my, 1, 1, '#e8e4ff'); }
         light(x, 80, 40, '#4060d0', 0.16); break;
-      case 'stencil': text(d.str, x, 132, '#8a6a42'); break;
-      case 'poster': {
-        const p = POSTER[d.i], y = 70;
-        rect(x, y, 30, 40, p.bg); rect(x + 2, y + 2, 26, 36, p.inner); rect(x + 2, y + 2, 26, 1, '#ffffff');
-        ctx.drawImage(p.icon === 'skull' ? SKULL : p.icon === 'bolt' ? BOLT : CROSS_INV, x + 15 - 6, y + 8, p.icon === 'skull' ? 12 : 10, p.icon === 'skull' ? 12 : 14);
-        rect(x + 5, y + 27, 20, 2, p.bg); rect(x + 7, y + 31, 16, 1, p.bg); break;
-      }
+      case 'stencil': text(cachedShuffle(LABELS, 11)[d.i], x, 132, '#8a6a42'); break;
+      case 'cobweb': ctx.strokeStyle = '#8a8698'; ctx.globalAlpha = 0.5; ctx.lineWidth = 1; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x, HUD + 9); ctx.lineTo(x + 30 - k * 8, HUD + 9 + k * 9); ctx.stroke(); } for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.arc(x, HUD + 9, k * 9, 0, Math.PI / 2); ctx.stroke(); } ctx.globalAlpha = 1; break;
+      case 'poster': drawPoster(x, d.i); break;
     }
   }
-  // ceiling light fixtures
   for (const fx of cfg.fixtures) {
     const x = fx - cx; if (x < -80 || x > W + 80) continue;
     if (cfg.bulbs) {
-      // bare bulbs on pull chains; some flicker
-      const sw = Math.round(Math.sin(frame * 0.03 + fx) * 2), on = (fx % 7 !== 3) || Math.random() > 0.08;
+      const dead = DARK.some(([a, b]) => fx >= a * T - 60 && fx <= b * T + 60);
+      const sw = Math.round(Math.sin(frame * 0.03 + fx) * 2), on = !dead && ((fx % 7 !== 3) || vhash((frame >> 1) + fx * 17) > 0.08);
       rect(x, HUD + 9, 1, 26, '#5a5468'); rect(x - 3 + sw, HUD + 35, 7, 3, '#8a8698'); rect(x - 2 + sw, HUD + 38, 5, 6, on ? '#fff0b0' : '#5a5040'); rect(x + 4 + sw, HUD + 38, 1, 12, '#c8c4d4');
       if (on) { light(x + sw, HUD + 44, 80, cfg.fix, 0.2); light(x + sw, GROUND - 30, 70, null); }
       continue;
@@ -194,21 +245,19 @@ function drawHouseWall(cx) {
     light(x, HUD + 50, 90, cfg.fix, 0.18);
   }
 }
-function drawWall(cx) { if (L.theme === 'basement') drawBasementWall(cx); else if (L.theme === 'roof') drawRoofSky(cx); else drawHouseWall(cx); }
+const WALL_DRAW = { basement:drawBasementWall, roof:drawRoofSky };
+function drawWall(cx) { (WALL_DRAW[L.theme] || drawHouseWall)(cx); }
 const SKY_STARS = Array.from({ length:40 }, (_, i) => { const r = rng(i * 31 + 7); return [Math.floor(r() * 640), HUD + Math.floor(r() * 70)]; });
 const SUBURB = Array.from({ length:24 }, (_, i) => { const r = rng(i * 13 + 5); return { x:i * 64 + Math.floor(r() * 20), w:40 + Math.floor(r() * 20), h:22 + Math.floor(r() * 18), roof:r() < 0.5 }; });
 function drawRoofSky(cx) {
   bands(0, HUD, W, GROUND - HUD, ['#0a0820', '#100c2c', '#181238', '#221844', '#2c1c4c', '#3a2250']);
   for (const [sx, sy] of SKY_STARS) { const x = ((sx - cx * 0.05) % 640 + 640) % 640; if (x < W && ((frame >> 5) + sx) % 9) rect(x, sy, 1, 1, '#8a88b0'); }
   const mx = 250 - cx * 0.04; disc(mx, HUD + 38, 15, '#e8e0c8'); disc(mx - 4, HUD + 34, 3, '#c8c0a8');
-  // storm clouds drift over the moon
   for (let i = 0; i < 6; i++) { const x = ((i * 90 - frame * 0.15 - cx * 0.1) % 540 + 540) % 540 - 100, y = HUD + 18 + (i % 3) * 14; ctx.globalAlpha = 0.85; disc(x, y, 18, '#1a1430'); disc(x + 20, y + 4, 14, '#1a1430'); disc(x - 18, y + 6, 12, '#1a1430'); ctx.globalAlpha = 1; }
-  // the Glory broadcast tower on the horizon
   const tx = 60 - cx * 0.08;
   ctx.strokeStyle = '#2a2040'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tx - 14, GROUND - 40); ctx.lineTo(tx, HUD + 30); ctx.lineTo(tx + 14, GROUND - 40); ctx.stroke();
   for (let y = HUD + 40; y < GROUND - 40; y += 12) { const hw = (y - HUD - 30) * 0.17; rect(tx - hw, y, hw * 2, 1, '#2a2040'); }
   if ((frame >> 5) & 1) { rect(tx - 1, HUD + 28, 3, 3, '#ff3030'); light(tx, HUD + 29, 14, '#ff3030', 0.4); }
-  // suburb skyline with every TV tuned to the Reverend
   for (const h of SUBURB) {
     const x = ((h.x - cx * 0.25) % 1536 + 1536) % 1536 - 80; if (x < -70 || x > W + 10) continue;
     const top = GROUND - 26 - h.h;
@@ -216,11 +265,23 @@ function drawRoofSky(cx) {
     if (h.roof) { ctx.fillStyle = '#120c22'; ctx.beginPath(); ctx.moveTo(x - 4, top); ctx.lineTo(x + h.w / 2, top - 12); ctx.lineTo(x + h.w + 4, top); ctx.fill(); }
     for (let k = 0; k < 2; k++) { const wx = x + 6 + k * (h.w - 16), lit = ((frame >> 4) + h.x + k) % 13 > 1; rect(wx, top + 8, 8, 7, lit ? '#3a5cd0' : '#5a7cf0'); if (lit) light(wx + 4, top + 11, 12, '#4060ff', 0.2); }
   }
+  ctx.globalAlpha = 0.72;
+  for (let i = 0; i < 6; i++) {
+    const nx = ((i * 260 + 120 - cx * 0.4) % 1560 + 1560) % 1560 - 100; if (nx < -60 || nx > W + 20) continue;
+    const ny = GROUND - 44, b = ((frame >> 4) + i) & 1;
+    rect(nx - 6, ny + 8, 26, 2, '#6a5a80'); rect(nx - 4, ny + 10, 2, 6, '#6a5a80'); rect(nx + 16, ny + 10, 2, 6, '#6a5a80'); rect(nx - 6, ny + 2, 2, 7, '#6a5a80');
+    disc(nx + 7, ny - 2, 4, '#4a3a5e'); rect(nx + 3, ny + 2, 8, 8, '#4a3a5e'); rect(nx + 10, ny - 16 - b, 1, 14, '#5a5468');
+    const sign = seedPick(SIGNS, i), sw = sign.length * 8 + 4; rect(nx + 10 - sw / 2, ny - 28 - b, sw, 11, '#bfb8ac'); text(sign, nx + 10, ny - 26 - b, '#3a1a2a', { align:'center' });
+  }
+  ctx.globalAlpha = 1;
+  const bx = ((900 - cx * 0.3) % 1800 + 1800) % 1800 - 300, ang = Math.sin(frame * 0.012) * 0.5;
+  if (bx > -120 && bx < W + 120) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.08; ctx.fillStyle = '#fff0c0'; ctx.beginPath(); ctx.moveTo(bx, GROUND - 26); ctx.lineTo(bx + Math.sin(ang) * 300 - 30, HUD); ctx.lineTo(bx + Math.sin(ang) * 300 + 30, HUD); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   bands(0, GROUND - 26, W, 26, ['#0c0818', '#08060f']);
 }
+const SIGNS = ['HONK IF U PUKED', 'GO VOMITRON', 'DEWEY OWES ME $40', 'IS THIS CABLE?', 'KEEP IT DOWN', 'FREE ROXY', 'ENCORE!'];
 function drawBasementWall(cx) {
   const wx = cx * 0.6;
-  const off = Math.floor(wx) % 96;
+  const off = ((Math.floor(wx) % 96) + 96) % 96;
   for (let x = -off; x < W; x += 96) ctx.drawImage(WALL, x, HUD);
   for (const d of WALL_DECOR) {
     const x = Math.round(d.x - wx);
@@ -242,65 +303,68 @@ function drawBasementWall(cx) {
         for (let i = 0; i < 32; i += 4) rect(x + i, d.y + 48, 4, (i / 4) % 2 ? 4 : 1, '#0c0810');
         rect(x - 4, d.y - 3, 40, 3, '#8a5428'); ctx.drawImage(GOAT, x + 6, d.y + 6);
         rect(x + 15, d.y + 26, 2, 16, '#e02818'); rect(x + 11, d.y + 36, 10, 2, '#e02818'); break;
-      case 'graffiti':
-        text(d.str, x, d.y, d.c, { shadow:'#000' });
-        for (let i = 0; i < d.str.length; i += 2) rect(x + 2 + i * 8, d.y + 8, 1, 2 + (i * 7) % 6, d.c); break;
-      case 'poster': {
-        const p = POSTER[d.i], y = 70;
-        rect(x, y, 30, 40, p.bg); rect(x + 2, y + 2, 26, 36, p.inner); rect(x + 2, y + 2, 26, 1, '#ffffff');
-        ctx.drawImage(p.icon === 'skull' ? SKULL : p.icon === 'bolt' ? BOLT : CROSS_INV, x + 15 - 6, y + 8, p.icon === 'skull' ? 12 : 10, p.icon === 'skull' ? 12 : 14);
-        rect(x + 5, y + 27, 20, 2, p.bg); rect(x + 7, y + 31, 16, 1, p.bg); break;
+      case 'graffiti': {
+        const str = seedPick(GRAFFITI, d.x);
+        text(str, x, d.y, d.c, { shadow:'#000' });
+        for (let i = 0; i < str.length; i += 2) rect(x + 2 + i * 8, d.y + 8, 1, 2 + (i * 7) % 6, d.c); break;
       }
+      case 'poster': drawPoster(x, d.i); break;
       case 'guitar': rect(x + 8, d.y - 3, 1, 3, '#a8a8b8'); rect(x + 20, d.y - 3, 1, 3, '#a8a8b8'); ctx.drawImage(FLYV, x, d.y); break;
     }
   }
-  // ceiling joists, pipe, string lights (parallax 1)
+  for (let i = 0; i < 22; i++) {
+    const hx = Math.round(1380 + i * 22 - wx), beat = ((frame >> 3) + i * 3) % 4 < 2 ? 3 : 0;
+    if (hx < -20 || hx > W + 20) continue;
+    disc(hx, 168 - beat, 7, '#0e0812'); rect(hx - 7, 172 - beat, 14, 20, '#0e0812');
+    if (i % 3 === 0) { rect(hx - 9, 156 - beat * 2, 2, 10, '#0e0812'); rect(hx + 7, 156 - beat * 2, 2, 10, '#0e0812'); }
+    if (i % 4 === 1) rect(hx - 2, 166 - beat, 4, 1, '#c8ff3c');
+  }
   rect(0, HUD, W, 14, '#24140c'); rect(0, HUD + 13, W, 1, '#140a06');
-  const jo = cx % 56; for (let x = -jo; x < W; x += 56) { rect(x, HUD, 8, 14, '#5a3418'); rect(x, HUD, 8, 1, '#8a5428'); rect(x + 7, HUD, 1, 14, '#2a1408'); }
+  const jo = ((cx % 56) + 56) % 56; for (let x = -jo; x < W; x += 56) { rect(x, HUD, 8, 14, '#5a3418'); rect(x, HUD, 8, 1, '#8a5428'); rect(x + 7, HUD, 1, 14, '#2a1408'); }
   rect(0, HUD + 9, W, 4, '#7a7486'); rect(0, HUD + 9, W, 1, '#c8c4d4'); rect(0, HUD + 13, W, 1, '#3a3646');
-  const po = cx % 72; for (let x = -po; x < W; x += 72) { rect(x, HUD + 8, 4, 6, '#a8a4b8'); rect(x, HUD + 8, 4, 1, '#e0dcf0'); }
-  const lo = cx % 96, LC = ['#ff4030', '#ffc030', '#60ff90', '#40c0ff', '#ff60c0'];
+  const po = ((cx % 72) + 72) % 72; for (let x = -po; x < W; x += 72) { rect(x, HUD + 8, 4, 6, '#a8a4b8'); rect(x, HUD + 8, 4, 1, '#e0dcf0'); }
+  const lo = ((cx % 96) + 96) % 96;
   for (let x0 = -lo - 96; x0 < W + 96; x0 += 96) {
     for (let i = 0; i <= 96; i += 2) rect(x0 + i, HUD + 16 + Math.round(Math.sin(i / 96 * Math.PI) * 10), 1, 1, '#2a1a12');
     for (let i = 8; i < 96; i += 12) {
       const sag = Math.round(Math.sin(i / 96 * Math.PI) * 10), k = Math.floor((x0 + cx + i) / 12), on = ((k + (frame >> 4)) % 3) !== 0;
-      const col = LC[((k % 5) + 5) % 5];
+      const col = STRING_C[((k % 5) + 5) % 5];
       rect(x0 + i, HUD + 17 + sag, 2, 3, on ? col : '#4a4458');
       if (on && x0 + i > -10 && x0 + i < W + 10 && k % 2 === 0) light(x0 + i + 1, HUD + 19 + sag, 12, col, 0.18);
     }
   }
 }
 
-/* ---------- floor props (parallax 1) ---------- */
 const PROPS_B1 = [
-  { t:'bathdoor', x:4 }, { t:'bulb', x:60 }, { t:'washer', x:110 }, { t:'dryer', x:144 }, { t:'heater', x:290 },
-  { t:'couch', x:430 }, { t:'candles', x:500 }, { t:'bulb', x:560 }, { t:'boxes', x:600 }, { t:'candles', x:760, y:160 },
+  { t:'bathdoor', x:4 }, { t:'merch', x:1960 }, { t:'bulb', x:60 }, { t:'washer', x:110 }, { t:'dryer', x:144 }, { t:'heater', x:290 },
+  { t:'couch', x:430 }, { t:'candles', x:500 }, { t:'bulb', x:560 }, { t:'boxes', x:692 }, { t:'candles', x:760, y:160 },
   { t:'bulb', x:940 }, { t:'couch', x:1240 }, { t:'candles', x:1310 }, { t:'mirrorball', x:1440 }, { t:'bulb', x:1700 },
   { t:'candles', x:1900 }, { t:'bulb', x:2100 }, { t:'bgamps', x:2300 }, { t:'rug', x:2480 }, { t:'candles', x:2500 },
   { t:'candles', x:2700 }, { t:'mic', x:2560 }, { t:'spot', x:2664 },
 ];
 const PROPS_F1 = [
-  { t:'basedoor', x:2 }, { t:'sink', x:390 }, { t:'stove', x:440 }, { t:'chairs', x:236 }, { t:'archway', x:924 },
+  { t:'basedoor', x:2 }, { t:'fan', x:620 }, { t:'mirrorball', x:1500 }, { t:'sink', x:390 }, { t:'stove', x:440 }, { t:'chairs', x:236 }, { t:'archway', x:924 },
   { t:'fireplace', x:1596 }, { t:'floorlamp', x:1010 }, { t:'floorlamp', x:1760 }, { t:'plant', x:1262 }, { t:'archway', x:2230 },
-  { t:'floorlamp', x:2380 }, { t:'plant', x:2700 }, { t:'stairs', x:2996 },
+  { t:'floorlamp', x:2380 }, { t:'plant', x:2700 },
 ];
 const PROPS_F2 = [
-  { t:'basedoor', x:2, label:'1F' }, { t:'nightlight', x:150 }, { t:'nightlight', x:690 }, { t:'bunk', x:896 }, { t:'teddy', x:1150 }, { t:'nightlight', x:1270 },
-  { t:'tank', x:1824 }, { t:'towels', x:1960 }, { t:'lavalamp', x:2240 }, { t:'blacklight', x:2420 }, { t:'lavalamp', x:2560 }, { t:'bgamps', x:2600 },
+  { t:'basedoor', x:2, label:'1F' }, { t:'nightlight', x:150 }, { t:'nightlight', x:690 }, { t:'bunk', x:896, when:[1, 0] }, { t:'teddy', x:1150 }, { t:'nightlight', x:1270 },
+  { t:'tank', x:1824 }, { t:'towels', x:1960 }, { t:'lavalamp', x:2152 }, { t:'blacklight', x:2420 }, { t:'lavalamp', x:2540 }, { t:'bgamps', x:2612 },
   { t:'nightstand', x:2846 }, { t:'nightstand', x:3010 },
 ];
 const PROPS_F3 = [
-  { t:'basedoor', x:2, label:'2F' }, { t:'dressform', x:230 }, { t:'xmastree', x:560 }, { t:'rocker', x:800 }, { t:'crib', x:990 },
-  { t:'dressform', x:1320 }, { t:'recordpile', x:1500 }, { t:'recordpile', x:1760 }, { t:'cashbags', x:2290 }, { t:'cashbags', x:2600 },
+  { t:'basedoor', x:2, label:'2F' }, { t:'dressform', x:230 }, { t:'mannequins', x:700 }, { t:'mannequins', x:2440 }, { t:'xmastree', x:560 }, { t:'rocker', x:800 }, { t:'crib', x:990 },
+  { t:'dressform', x:1320 }, { t:'recordpile', x:1620 }, { t:'recordpile', x:1760 }, { t:'cashbags', x:2290 }, { t:'cashbags', x:2616 },
   { t:'recordpile', x:2860 },
 ];
 const PROPS_RF = [
-  { t:'hatch', x:6 }, { t:'tvantenna', x:300 }, { t:'dish', x:690 }, { t:'tvantenna', x:1040 }, { t:'weathervane', x:1380 }, { t:'tvantenna', x:1700 },
-  { t:'dish', x:2120 }, { t:'mast', x:2700 },
+  { t:'hatch', x:6 }, { t:'tvantenna', x:300 }, { t:'dish', x:690 }, { t:'tvantenna', x:1040 }, { t:'weathervane', x:1380 }, { t:'tvantenna', x:1676 },
+  { t:'glorydish', x:1560 }, { t:'dish', x:2120 }, { t:'mast', x:2700 },
 ];
 const PROPS = { b1:PROPS_B1, f1:PROPS_F1, f2:PROPS_F2, f3:PROPS_F3, rf:PROPS_RF };
 function drawProps(cx) {
   for (const d of PROPS[L.id]) {
+    if (d.when && !slotIs(d.when[0], d.when[1])) continue;
     const x = Math.round(d.x - cx);
     if (x < -120 || x > W + 120) continue;
     switch (d.t) {
@@ -312,9 +376,9 @@ function drawProps(cx) {
         text('WC', x + 9, GROUND - 46, '#4a6888');
         light(x + 17, GROUND - 30, 40, '#e0f0ff', 0.2); break;
       case 'bulb': {
-        const gels = ['#ffd890', '#ff90d0', '#90d8ff', '#c8a8ff'], col = gels[(Math.floor(d.x / 100) + (frame >> 7)) % 4];
+        const col = BULB_GELS[(Math.floor(d.x / 100) + (frame >> 7)) % 4];
         rect(x, HUD + 14, 1, 12, '#5a5468'); rect(x - 3, HUD + 26, 7, 6, col); rect(x - 2, HUD + 32, 5, 1, '#ffffff');
-        if (Math.random() > 0.02) { light(x, HUD + 50, 70, col, 0.22); light(x, GROUND - 20, 64, null); }
+        if (vhash((frame >> 1) + d.x * 13) > 0.02) { light(x, HUD + 50, 70, col, 0.22); light(x, GROUND - 20, 64, null); }
         break;
       }
       case 'washer': case 'dryer':
@@ -323,7 +387,19 @@ function drawProps(cx) {
         disc(x + 16, GROUND - 15, 10, '#8a8a9a'); disc(x + 16, GROUND - 15, 8, d.t === 'washer' ? '#2a58c0' : '#141018');
         if (d.t === 'washer') { const sp = (frame >> 3) % 4; disc(x + 12 + sp, GROUND - 17, 2, '#c0e0ff'); }
         rect(x + 4, GROUND - 35, 5, 2, '#e02838'); rect(x + 22, GROUND - 35, 6, 2, '#141018'); break;
+      case 'fan': {
+        rect(x, HUD + 9, 2, 8, '#8a8698'); rect(x - 4, HUD + 17, 10, 4, '#c8a040');
+        const a = frame * 0.25;
+        for (let k = 0; k < 4; k++) { const ex = Math.round(Math.cos(a + k * Math.PI / 2) * 22); rect(Math.min(x + 1, x + 1 + ex), HUD + 19, Math.abs(ex) || 2, 2, '#7a4a22'); }
+        break;
+      }
+      case 'merch':
+        rect(x, GROUND - 24, 70, 4, '#8a5428'); rect(x + 4, GROUND - 20, 3, 20, '#5a3418'); rect(x + 63, GROUND - 20, 3, 20, '#5a3418');
+        for (let i = 0; i < 3; i++) { rect(x + 6 + i * 21, GROUND - 40, 16, 16, ['#1e1a28', '#c02848', '#1e1a28'][i]); rect(x + 10 + i * 21, GROUND - 36, 8, 2, '#9ae030'); }
+        rect(x + 4, GROUND - 62, 62, 18, '#f8f4e4'); text('TEES $5', x + 35, GROUND - 60, '#c02848', { align:'center' }); text('XXL ONLY', x + 35, GROUND - 52, '#3a3020', { align:'center' }); break;
       case 'heater':
+        for (let i = 0; i < 2; i++) { const dy = (frame * 1.5 + i * 40) % 60; rect(x + 4, GROUND - 56 + dy, 1, 3, '#80c8ff'); }
+        rect(x - 6, GROUND - 1, 30, 1, '#3a68b8');
         rect(x, GROUND - 54, 22, 54, '#8a8698'); rect(x + 2, GROUND - 54, 4, 54, '#c8c4d4'); rect(x + 18, GROUND - 54, 4, 54, '#5a5668');
         rect(x - 1, GROUND - 56, 24, 3, '#c8c4d4'); rect(x + 9, HUD + 14, 4, GROUND - 70 - HUD, '#7a7486');
         rect(x + 7, GROUND - 14, 8, 5, ((frame >> 3) & 1) ? '#ff5020' : '#ff9030'); light(x + 11, GROUND - 12, 22, '#ff6020', 0.3); break;
@@ -333,7 +409,7 @@ function drawProps(cx) {
         rect(x + 8, GROUND - 13, 14, 3, '#f8d880'); rect(x + 40, GROUND - 14, 10, 4, '#c8ff3c'); rect(x + 44, GROUND - 12, 2, 1, '#78c018'); break;
       case 'candles': {
         const by = d.y || GROUND;
-        [[0, 10, '#f4f0e8'], [5, 7, '#c02030'], [9, 14, '#f4f0e8'], [14, 6, '#c02030'], [18, 9, '#d8d4c8']].forEach(([ox, hg, col], i) => {
+        CANDLE_SPEC.forEach(([ox, hg, col], i) => {
           rect(x + ox, by - hg, 3, hg, col); rect(x + ox, by - hg, 1, hg, '#ffffff');
           const fl = ((frame >> 2) + i * 3) % 4;
           rect(x + ox, by - hg - 3 - (fl === 0 ? 1 : 0), 3, 3, fl === 2 ? '#ffe890' : '#ffb030'); rect(x + ox + 1, by - hg - 4 - (fl === 0 ? 1 : 0), 1, 1, '#ffffff');
@@ -372,6 +448,10 @@ function drawProps(cx) {
         rect(x, GROUND - 56, 40, 56, '#5a3418'); rect(x + 3, GROUND - 53, 34, 53, '#0a0610');
         for (let i = 0; i < 5; i++) rect(x + 4, GROUND - 10 - i * 10, 32, 2, '#3a2a30');
         text(d.label || 'B1', x + 20, GROUND - 66, '#80c8ff', { align:'center', shadow:'#000' }); break;
+      case 'mannequins':
+        rect(x, GROUND - 58, 70, 3, '#5a3418'); rect(x + 4, GROUND - 55, 3, 55, '#3a2210'); rect(x + 63, GROUND - 55, 3, 55, '#3a2210');
+        for (let k = 0; k < 3; k++) { const hx = x + 12 + k * 22, look = Math.sign(P.x + 6 - (hx + cx)); disc(hx, GROUND - 68, 8, '#d8c8b8'); rect(hx - 4, GROUND - 61, 8, 3, '#c8b8a8'); rect(hx - 4 + look, GROUND - 70, 2, 2, '#140b1a'); rect(hx + 2 + look, GROUND - 70, 2, 2, '#140b1a'); if (k === 1) rect(hx - 5, GROUND - 77, 10, 3, '#5a3418'); }
+        break;
       case 'dressform':
         rect(x + 7, GROUND - 14, 2, 14, '#5a3418'); rect(x + 1, GROUND - 2, 14, 2, '#5a3418');
         disc(x + 8, GROUND - 34, 8, '#c8a890'); rect(x + 2, GROUND - 34, 13, 18, '#c8a890'); rect(x + 6, GROUND - 46, 4, 6, '#8a6a50');
@@ -397,6 +477,12 @@ function drawProps(cx) {
       case 'hatch':
         rect(x, GROUND - 4, 36, 4, '#5a3418'); rect(x + 2, GROUND - 22, 32, 18, '#3a2410'); rect(x + 2, GROUND - 22, 32, 1, '#8a5428'); rect(x + 4, GROUND - 26, 2, 8, '#8a8698');
         text('3F', x + 18, GROUND - 38, '#80c8ff', { align:'center', shadow:'#000' }); break;
+      case 'glorydish':
+        rect(x + 18, GROUND - 26, 4, 26, '#5a5468');
+        ctx.fillStyle = '#e8e4f0'; ctx.beginPath(); ctx.ellipse(x + 20, GROUND - 44, 24, 20, -0.3, 0, 7); ctx.fill();
+        ctx.drawImage(DEWEY_SMALL, 0, 0, 20, 15, x + 10, GROUND - 52, 20, 15);
+        text('GLORY TV', x + 20, GROUND - 32, '#a01828', { align:'center' });
+        if ((frame >> 4) & 1) light(x + 20, GROUND - 44, 30, '#ffd850', 0.2); break;
       case 'tvantenna':
         rect(x, GROUND - 70, 2, 70, '#5a5468');
         for (let i = 0; i < 4; i++) rect(x - 14 + i * 2, GROUND - 66 + i * 8, 30 - i * 4, 1, '#8a8698');
@@ -406,7 +492,7 @@ function drawProps(cx) {
         ctx.fillStyle = '#8a8698'; ctx.beginPath(); ctx.ellipse(x + 11, GROUND - 30, 10, 6, -0.5, 0, 7); ctx.fill(); rect(x + 14, GROUND - 38, 2, 8, '#5a5468'); break;
       case 'weathervane': {
         const wd = Math.sign(wind || 1);
-        rect(x, GROUND - 60, 2, 60, '#5a5468'); rect(x - 12 * wd, GROUND - 56, 24, 2, '#c8a040'); rect(x + 10 * wd, GROUND - 60, 4, 8, '#c8a040'); text('N', x - 3, GROUND - 74, '#8a8698'); break;
+        rect(x, GROUND - 60, 2, 60, '#5a5468'); rect(x - 11, GROUND - 56, 24, 2, '#c8a040'); rect(wd > 0 ? x + 10 : x - 12, GROUND - 60, 4, 8, '#c8a040'); text('N', x - 3, GROUND - 74, '#8a8698'); break;
       }
       case 'mast':
         rect(x + 4, HUD + 30, 3, GROUND - HUD - 30, '#6a6478'); rect(x + 4, HUD + 30, 1, GROUND - HUD - 30, '#a8a4b8');
@@ -417,13 +503,13 @@ function drawProps(cx) {
       case 'bunk':
         for (const ox of [0, 92]) { rect(x + ox, GROUND - 92, 4, 92, '#a86a30'); rect(x + ox, GROUND - 92, 4, 1, '#d89a58'); }
         for (let i = 0; i < 5; i++) rect(x + 96, GROUND - 16 - i * 14, 8, 2, '#a86a30'); rect(x + 96, GROUND - 80, 2, 80, '#a86a30'); rect(x + 102, GROUND - 80, 2, 80, '#a86a30');
-        rect(x + 6, GROUND - 46, 16, 6, '#ffffff'); rect(x + 6, GROUND - 94, 16, 6, '#ffffff'); break;
+        rect(x + 6, GROUND - 38, 16, 6, '#ffffff'); rect(x + 6, GROUND - 86, 16, 6, '#ffffff'); break;
       case 'teddy':
         disc(x + 8, GROUND - 8, 7, '#a8703c'); disc(x + 8, GROUND - 20, 6, '#a8703c'); disc(x + 3, GROUND - 25, 2, '#a8703c'); disc(x + 13, GROUND - 25, 2, '#a8703c');
         rect(x + 6, GROUND - 21, 1, 1, '#141018'); rect(x + 10, GROUND - 21, 1, 1, '#141018'); disc(x + 8, GROUND - 17, 2, '#e8c890'); rect(x + 4, GROUND - 13, 9, 2, '#e02838'); break;
       case 'tank':
-        rect(x, GROUND - 46, 30, 16, '#f4f4fa'); rect(x, GROUND - 46, 30, 2, '#ffffff'); rect(x + 26, GROUND - 46, 4, 16, '#c8c8d8'); rect(x + 4, GROUND - 42, 5, 2, '#c8c4d4');
-        rect(x + 2, GROUND - 52, 26, 6, '#f8f4e4'); text('P.U.R.E.', x + 15, GROUND - 52, '#3048c0', { align:'center' }); break;
+        rect(x, GROUND - 32, 30, 16, '#f4f4fa'); rect(x, GROUND - 32, 30, 2, '#ffffff'); rect(x + 26, GROUND - 32, 4, 16, '#c8c8d8'); rect(x + 4, GROUND - 28, 5, 2, '#c8c4d4');
+        rect(x + 2, GROUND - 38, 26, 6, '#f8f4e4'); text('P.U.R.E.', x + 15, GROUND - 38, '#3048c0', { align:'center' }); break;
       case 'towels':
         rect(x, GROUND - 90, 40, 2, '#c8c4d4'); rect(x + 4, GROUND - 88, 14, 26, '#ff88b8'); rect(x + 20, GROUND - 88, 14, 22, '#80d8d0'); rect(x + 4, GROUND - 66, 14, 2, '#e05888'); break;
       case 'lavalamp': {
@@ -438,10 +524,10 @@ function drawProps(cx) {
         rect(x + 10, GROUND - 40, 4, 14, '#c8a040'); ctx.fillStyle = '#f0d890'; ctx.beginPath(); ctx.moveTo(x + 2, GROUND - 40); ctx.lineTo(x + 22, GROUND - 40); ctx.lineTo(x + 18, GROUND - 52); ctx.lineTo(x + 6, GROUND - 52); ctx.fill();
         light(x + 12, GROUND - 40, 50, '#ffe0a0', 0.28); break;
       case 'sink':
-        rect(x, GROUND - 52, 4, 10, '#c8c4d4'); rect(x, GROUND - 52, 14, 3, '#c8c4d4');
-        for (let i = 0; i < 4; i++) { const sy = GROUND - 60 - ((frame * 0.4 + i * 9) % 36); rect(x + 4 + Math.sin(sy * 0.2 + i) * 3, sy, 3, 3, '#7a7486'); }
-        rect(x - 4, GROUND - 40, 8, 4, '#1a1420'); rect(x + 2, GROUND - 42, 6, 3, '#1a1420'); rect(x + 6, GROUND - 40, 1, 1, '#ff5020');
-        light(x + 4, GROUND - 40, 14, '#ff5020', 0.3); break;
+        rect(x, GROUND - 46, 4, 14, '#c8c4d4'); rect(x, GROUND - 46, 14, 3, '#c8c4d4');
+        for (let i = 0; i < 4; i++) { const sy = GROUND - 54 - ((frame * 0.4 + i * 9) % 36); rect(x + 4 + Math.sin(sy * 0.2 + i) * 3, sy, 3, 3, '#7a7486'); }
+        rect(x - 4, GROUND - 36, 8, 4, '#1a1420'); rect(x + 2, GROUND - 38, 6, 3, '#1a1420'); rect(x + 6, GROUND - 36, 1, 1, '#ff5020');
+        light(x + 4, GROUND - 36, 14, '#ff5020', 0.3); break;
       case 'stove':
         rect(x, GROUND - 34, 34, 34, '#e8e4f0'); rect(x, GROUND - 34, 34, 2, '#ffffff'); rect(x + 4, GROUND - 26, 26, 18, '#1a1420'); rect(x + 6, GROUND - 24, 22, 1, '#3a3446');
         rect(x, GROUND - 40, 34, 6, '#c8c4d4'); for (let i = 0; i < 4; i++) rect(x + 4 + i * 8, GROUND - 38, 3, 2, '#141018');
@@ -449,9 +535,7 @@ function drawProps(cx) {
       case 'chairs':
         for (const ox of [0, 92]) { rect(x + ox, GROUND - 28, 3, 28, '#8a5428'); rect(x + ox, GROUND - 14, 12, 3, '#a86a30'); rect(x + ox + 10, GROUND - 14, 2, 14, '#8a5428'); }
         break;
-      case 'archway':
-        rect(x, HUD + 9, 20, GROUND - HUD - 9, '#e8dcc0'); rect(x + 2, HUD + 9, 2, GROUND - HUD - 9, '#ffffff'); rect(x + 16, HUD + 9, 4, GROUND - HUD - 9, '#b8a888');
-        break;
+      case 'archway': drawArchway(x); break;
       case 'fireplace':
         rect(x, GROUND - 70, 90, 70, '#8a4a30'); for (let yy = 0; yy < 70; yy += 8) for (let xx = (yy / 8) % 2 * 8; xx < 90; xx += 16) rect(x + xx, GROUND - 70 + yy, 15, 7, '#9a5a3a');
         rect(x - 6, GROUND - 74, 102, 6, '#5a3418'); rect(x - 6, GROUND - 74, 102, 1, '#a86a30');
@@ -469,9 +553,6 @@ function drawProps(cx) {
         rect(x, GROUND - 14, 14, 14, '#c86a30'); rect(x, GROUND - 14, 14, 2, '#e88a50');
         for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.4; ctx.strokeStyle = '#3a8a30'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 7, GROUND - 14); ctx.lineTo(x + 7 + Math.cos(a) * 18, GROUND - 14 + Math.sin(a) * 22); ctx.stroke(); }
         break;
-      case 'stairs':
-        if (boss.state === 'gone') break;
-        break;
       case 'spot':
         if (boss.state !== 'wait') { light(x, GROUND - 40, 80, '#ff4040', 0.12); light(x, boss.y + 10, 44, null); }
         break;
@@ -480,56 +561,77 @@ function drawProps(cx) {
 }
 function drawTiles(cx) {
   const c0 = Math.floor(cx / T), c1 = c0 + Math.ceil(W / T) + 1;
+  let openFridge = null;
   for (let ty = 0; ty < ROWS; ty++) for (let tx = c0; tx <= c1; tx++) {
     if (tx < 0 || tx >= COLS) continue;
     const t = map[ty * COLS + tx]; if (!t || t === 5) continue;
     const x = tx * T - cx, y = ty * T;
-    const below = tileT(tx, ty - 1);
+    const above = tileT(tx, ty - 1);
     if (L.theme === 'house') {
-      if (t === 1) { const z = HOUSE[FLOOR_ZONE(tx)]; ctx.drawImage(below === 1 ? z.fill : z.top, x, y); }
-      else if (t === 2) ctx.drawImage(HOUSE.counter[below === 2 ? 1 : 0], x, y);
-      else if (t === 3) ctx.drawImage(HOUSE.table, x, y);
-      else if (t === 4) ctx.drawImage(HOUSE.couch[below === 4 ? 1 : 0], x, y);
+      if (t === 1) { const z = HOUSE[FLOOR_ZONE(tx)]; ctx.drawImage(above === 1 ? z.fill : z.top, x, y); }
+      else if (t === 2) ctx.drawImage(HOUSE.counter[above === 2 ? 1 : 0], x, y);
+      else if (t === 3) {
+        ctx.drawImage(HOUSE.table, x, y);
+        if (tileT(tx - 1, ty) !== 3) rect(x + 2, y + 4, 2, 12, '#5a3418');
+        if (tileT(tx + 1, ty) !== 3) rect(x + 12, y + 4, 2, 12, '#5a3418');
+      }
+      else if (t === 4) ctx.drawImage(HOUSE.couch[above === 4 ? 1 : 0], x, y);
+      else if (t === 7) {
+        const hy = Math.round(1 + Math.sin(frame * 0.12 + tx));
+        rect(x, y + hy, T, T - hy, '#c03890'); rect(x, y + hy, T, 3, '#f070c0'); rect(x + 3, y + 8, 2, 2, '#801860'); rect(x + 11, y + 8, 2, 2, '#801860');
+        if (tileT(tx - 1, ty) !== 7) rect(x, y - 6, 4, T + 6, '#a02878'); if (tileT(tx + 1, ty) !== 7) rect(x + T - 4, y - 6, 4, T + 6, '#a02878');
+        if (tx % 2) { ctx.strokeStyle = '#c8c4d4'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 4; k++) ctx.lineTo(x + 8 + (k % 2 ? 3 : -3), y - 1 - k * 2 + hy); ctx.stroke(); }
+      }
       else if (t === 6) {
         rect(x, y, T, T, '#f4f4fa'); rect(x, y, 1, T, '#ffffff'); rect(x + T - 1, y, 1, T, '#b8b8c8');
-        if (below !== 6) { rect(x, y, T, 2, '#ffffff'); rect(x, y + 14, T, 1, '#b8b8c8'); }
+        if (above !== 6) { rect(x, y, T, 2, '#ffffff'); rect(x, y + 14, T, 1, '#b8b8c8'); }
         if (ty === 10) rect(x + (tx % 2 ? 2 : 12), y + 4, 2, 10, '#c8c4d4');
         if (ty === 11 && tx % 2 === 0) { rect(x + 4, y + 3, 3, 3, '#ff4060'); rect(x + 9, y + 7, 3, 3, '#40c0ff'); }
+        if (ty === 10 && tileT(tx + 1, ty) === 6 && (frame % 600) < 110) openFridge = [x, y];
       }
       continue;
     }
     if (L.theme === 'attic' || L.theme === 'roof') {
       const roof = L.theme === 'roof';
-      if (t === 1) { const z = roof ? HOUSE.shingle : HOUSE.plank; ctx.drawImage(below === 1 ? z.fill : z.top, x, y); }
-      else if (t === 2) ctx.drawImage(roof ? (below === 2 ? HOUSE.shingle.fill : HOUSE.shingle.top) : HOUSE.box[below === 2 ? 1 : 0], x, y);
+      if (t === 1) { const z = roof ? HOUSE.shingle : HOUSE.plank; ctx.drawImage(above === 1 ? z.fill : z.top, x, y); }
+      else if (t === 2) ctx.drawImage(roof ? (above === 2 ? HOUSE.shingle.fill : HOUSE.shingle.top) : HOUSE.box[above === 2 ? 1 : 0], x, y);
       else if (t === 3) ctx.drawImage(roof ? HOUSE.grate : HOUSE.beam, x, y);
-      else if (t === 4) ctx.drawImage(roof ? HOUSE.chimney[below === 4 ? 1 : 0] : TILE.crate, x, y);
-      if (roof && t === 4 && below !== 4 && frame % 12 === tx % 12) parts.push({ x:tx * T + 8, y:y - 2, vx:0.3 + wind * 0.8, vy:-0.5, life:60, c:'#4a4458', g:-0.003 });
+      else if (t === 4) ctx.drawImage(roof ? HOUSE.chimney[above === 4 ? 1 : 0] : TILE.crate, x, y);
+      else if (t === 7) {
+        rect(x, y + 4, T, 12, (tx & 1) ? '#c02838' : '#3048c0'); rect(x, y + 4, T, 2, '#ffd850'); rect(x + 6, y + 9, 4, 4, '#ffd850');
+        if (tx & 1) { const up = Math.round(Math.abs(Math.sin(frame * 0.08)) * 6); ctx.strokeStyle = '#c8c4d4'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 4; k++) ctx.lineTo(x + (k % 2 ? 2 : -2), y + 4 - k * (2 + up / 4)); ctx.stroke(); disc(x, y - 6 - up, 4, '#f8f0f0'); rect(x - 1, y - 7 - up, 1, 1, '#140b1a'); rect(x + 1, y - 7 - up, 1, 1, '#140b1a'); rect(x - 1, y - 4 - up, 3, 1, '#c02838'); rect(x - 2, y - 12 - up, 5, 3, '#ff60c0'); }
+      }
       continue;
     }
     if (L.theme === 'upstairs') {
-      if (t === 1) { const z = HOUSE[FLOOR_ZONE(tx)]; ctx.drawImage(below === 1 ? z.fill : z.top, x, y); }
-      else if (t === 2) ctx.drawImage(HOUSE.dresser[below === 2 ? 1 : 0], x, y);
+      if (t === 1) { const z = HOUSE[FLOOR_ZONE(tx)]; ctx.drawImage(above === 1 ? z.fill : z.top, x, y); }
+      else if (t === 2) ctx.drawImage(HOUSE.dresser[above === 2 ? 1 : 0], x, y);
       else if (t === 3) ctx.drawImage(TILE.shelf, x, y);
-      else if (t === 4) ctx.drawImage(HOUSE.chest[below === 4 ? 1 : 0], x, y);
+      else if (t === 4) ctx.drawImage(HOUSE.chest[above === 4 ? 1 : 0], x, y);
       else if (t === 6) {
         rect(x, y, T, T, '#f4f4fa'); rect(x, y + T - 2, T, 2, '#c8c8d8');
-        if (below !== 6) { rect(x, y, T, 3, '#ffffff'); rect(x, y + 3, T, 1, '#b8b8c8'); }
+        if (above !== 6) { rect(x, y, T, 3, '#ffffff'); rect(x, y + 3, T, 1, '#b8b8c8'); }
         if (tileT(tx - 1, ty) !== 6) rect(x, y, 2, T, '#ffffff'); if (tileT(tx + 1, ty) !== 6) rect(x + T - 2, y, 2, T, '#b8b8c8');
       } else if (t === 7) {
-        rect(x, y, T, T, '#3a6ec8'); rect(x, y + 12, T, 4, '#5a3418'); rect(x, y + 12, T, 1, '#8a5428');
+        rect(x, y, T, T, tx < 100 ? '#e060a0' : '#3a6ec8'); rect(x, y + 12, T, 4, '#5a3418'); rect(x, y + 12, T, 1, '#8a5428');
         const ph = Math.sin(frame * 0.1 + tx * 1.3), hy = Math.round(1 + ph);
         rect(x, y + hy, T, 2, '#80c8ff'); rect(x + ((tx * 5 + (frame >> 2)) % 12), y + 5 + hy, 4, 1, '#a8d8ff');
         if (tileT(tx - 1, ty) !== 7) rect(x, y - 4, 3, T + 4, '#5a3418'); if (tileT(tx + 1, ty) !== 7) rect(x + T - 3, y - 4, 3, T + 4, '#5a3418');
       }
       continue;
     }
-    if (t === 1) ctx.drawImage(below === 1 ? TILE.fill[(tx * 7 + ty) % 4] : TILE.top[(tx * 5 + ty * 3) % 4], x, y);
+    if (t === 1) ctx.drawImage(above === 1 ? TILE.fill[(tx * 7 + ty) % 4] : TILE.top[(tx * 5 + ty * 3) % 4], x, y);
     else if (t === 2) ctx.drawImage(TILE.amp, x, y);
     else if (t === 3) ctx.drawImage(TILE.shelf, x, y);
     else if (t === 4) ctx.drawImage(TILE.crate, x, y);
   }
-  // pit mouths: a dark void instead of flat black
+  if (openFridge) {
+    const [fx, fy] = openFridge, wob = Math.round(Math.sin(frame * 0.4) * 1.5);
+    rect(fx - 14, fy - 16, 14, 46, '#e8e8f0'); rect(fx + 1, fy - 15, 30, 44, '#fff8e0');
+    rect(fx + 6 - wob, fy + 6, 20 + wob * 2, 10, '#40c040'); rect(fx + 8, fy + 7, 3, 2, '#a0ffa0'); rect(fx + 15, fy + 10, 2, 2, '#ff6060'); rect(fx + 4, fy + 16, 24, 2, '#f4f4fa');
+    light(fx + 16, fy + 8, 36, '#fff0b0', 0.25);
+    if ((frame % 600) > 30) text('JELL-O SALAD', fx + 16, fy - 26, '#40c040', { align:'center', shadow:'#000' });
+  }
   for (let tx = c0; tx <= c1; tx++) if (tx >= 0 && tx < COLS && tileT(tx, 13) === 0) rect(tx * T - cx, GROUND, T, H - GROUND, '#06020a');
 }
 function drawTrash(cx) {
@@ -570,6 +672,36 @@ function drawTV(tv, cx) {
     ctx.globalAlpha = 0.25; for (let r = 0; r < sh; r += 2) rect(sx, sy + r, sw, 1, '#000'); ctx.globalAlpha = 1;
   }
   light(x + 14, y + 16, 50 + (frame % 9 < 3 ? 6 : 0), '#4070ff', 0.26);
+  const ph = (frame + tv.x * 3) % 420;
+  if (ph < 80) {
+    const say = seedPick(TV_SLOGANS, Math.floor((frame + tv.x * 3) / 420) + (tv.x | 0)), bw = say.length * 8 + 6;
+    const bx = Math.round(Math.max(bw / 2 + 2, Math.min(W - bw / 2 - 2, x + 16)));
+    rect(bx - bw / 2, y - 16, bw, 12, '#f8f4e4');
+    rect(Math.max(bx - bw / 2 + 2, Math.min(bx + bw / 2 - 6, x + 13)), y - 4, 4, 3, '#f8f4e4');
+    text(say, bx, y - 14, '#a01828', { align:'center' });
+  }
+}
+const TV_SLOGANS = ['CALL NOW!', '$19.95!', 'OBEY.', 'TITHE, SON', 'SEND MONEY', 'GLORY!', 'OPERATORS!', 'NO REFUNDS', 'I SEE YOU'];
+function drawToy(t, x) {
+  if (x < -60 || x > W + 60) return;
+  switch (t.kind) {
+    case 'toilet':
+      if (t.flush > 0) {
+        const base = GROUND - 16, h = Math.min(140, (110 - t.flush) * 6), sway = Math.round(Math.sin(frame * 0.4) * 2);
+        ctx.globalAlpha = 0.75; rect(x + 8 + sway, base - h, 16, h, '#80c8ff'); rect(x + 12 + sway, base - h, 4, h, '#ffffff'); ctx.globalAlpha = 1;
+        disc(x + 16 + sway, base - h, 10, '#c0e8ff'); light(x + 16, base - h / 2, 50, '#80c8ff', 0.3);
+      } else if ((frame % 150) < 30) text('?', x + 12, t.y - 4, '#80c8ff', { shadow:'#000' });
+      break;
+    case 'amp': {
+      const y = t.y, ready = !t.cd;
+      rect(x, y, 24, 30, '#1c1820'); rect(x, y, 24, 1, '#5a5468'); rect(x + 2, y + 2, 8, 2, '#e8e0c8'); rect(x + 14, y + 2, 2, 2, ready ? '#ff3030' : '#3a2a2a');
+      for (let yy = 6; yy < 28; yy += 2) for (let xx = 2; xx < 22; xx += 2) rect(x + xx + (yy % 4 ? 1 : 0), y + yy, 1, 1, '#3a3440');
+      disc(x + 12, y + 17, 6 + (t.fired > 0 ? (frame & 1) : 0), '#2a242e'); disc(x + 12, y + 17, 2, '#5a5468');
+      if (ready && (frame % 90) < 20) { text('!', x + 9, y - 12, '#ffd850', { shadow:'#000' }); light(x + 12, y + 10, 24, '#ff3030', 0.3); }
+      if (t.fired > 0) for (let k = 0; k < 3; k++) { const r = (60 - t.fired) * 4 + k * 22; ctx.strokeStyle = k % 2 ? '#ffd850' : '#ffffff'; ctx.globalAlpha = t.fired / 60; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + 12, y + 16, r, -1.2, 1.2); ctx.stroke(); ctx.beginPath(); ctx.arc(x + 12, y + 16, r, Math.PI - 1.2, Math.PI + 1.2); ctx.stroke(); ctx.globalAlpha = 1; }
+      break;
+    }
+  }
 }
 function drawGag(cx) {
   const x = Math.round(gag.x - cx), y = gag.y;
@@ -602,7 +734,7 @@ function drawGag(cx) {
   }
   if (gag.kind === 'phone') {
     const ring = !gag.done && (frame % 120) < 24;
-    ctx.drawImage(PHONE, x + (ring ? ((frame >> 1) & 1) : 0), y + (gag.done && gag.t > 0 ? 0 : 0));
+    ctx.drawImage(PHONE, x + (ring ? ((frame >> 1) & 1) : 0), y + 6);
     if (ring) text('RING!', x + 11, y - 10, '#ffd850', { align:'center', shadow:'#000' });
     if (gag.done && gag.t > 0) {
       text('P.U.R.E. HOTLINE:', x + 11, y - 42, '#a8a4b8', { align:'center', shadow:'#000' });
@@ -636,7 +768,6 @@ function drawDoor(cx) {
   const x = DOOR_X - cx, y = GROUND - 56;
   if (x > W + 4) return;
   if (L.id === 'rf') {
-    // Roxy, tied to the base of the broadcast mast
     if (!doorOpen) {
       ctx.drawImage(pick(ROXY, -1), Math.round(x + 2), GROUND - 40);
       for (let i = 0; i < 3; i++) rect(x + 8, GROUND - 26 + i * 6, 18, 1, '#c8a878');
@@ -663,8 +794,10 @@ function drawDoor(cx) {
 }
 function drawPuddles(cx) {
   for (const p of puddles) {
-    if (p.life < 60 && (frame >> 2) & 1) continue;
     const x = Math.round(p.x - cx);
+    if (x < -p.w || x > W) continue;
+    if (p.perm) { ctx.globalAlpha = 0.7; rect(x, p.y - 4, 16, 4, '#3a68b8'); ctx.globalAlpha = 1; rect(x + ((frame >> 3) + (p.x >> 4)) % 12, p.y - 4, 3, 1, '#a8d8ff'); continue; }
+    if (p.life < 60 && (frame >> 2) & 1) continue;
     rect(x + 2, p.y - 3, p.w - 4, 1, '#a8e030'); rect(x, p.y - 2, p.w, 2, '#58a010'); rect(x + 4, p.y - 3, 3, 1, '#e8ffa0');
   }
 }
@@ -689,17 +822,14 @@ function drawPhono(cx) {
   if (B.state === 'gone') {
     rect(x + 4, GROUND - 24, 64, 24, '#4a2a14'); rect(x + 4, GROUND - 24, 64, 2, '#7a4a28'); rect(x + 20, GROUND - 30, 30, 6, '#3a2010');
     ctx.save(); ctx.translate(x - 4, GROUND - 6); ctx.rotate(-0.3); rect(0, -6, 30, 12, '#8a6a30'); ctx.restore();
-    if (frame % 10 === 0) parts.push({ x:B.x + 30 + Math.random() * 10, y:GROUND - 26, vx:0, vy:-0.6, life:50, c:'#4a4458', g:-0.003 });
     return;
   }
   if (B.state === 'dying' && (frame & 2)) return;
   const fl = B.flash > 0 && (B.flash & 2), wood = fl ? '#ffffff' : '#6a3a1a', woodH = fl ? '#ffffff' : '#9a5a2a';
-  // horn: a flared brass bell rising up and to the left
   const hx = x - 22, hy = GROUND - 120, sing = B.state === 'backmask' ? Math.sin(frame * 0.6) * 2 : 0;
   ctx.strokeStyle = fl ? '#ffffff' : '#a87820'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(x + 20, y - 8); ctx.quadraticCurveTo(x + 6, hy + 30, hx + 10, hy + 12); ctx.stroke();
   disc(hx, hy, 24 + sing, fl ? '#ffffff' : '#c89838'); disc(hx - 3, hy, 19 + sing, '#e8c060'); disc(hx - 6, hy, 13 + sing, '#3a2010'); disc(hx - 8, hy, 7, '#140808');
   if (B.state === 'backmask') light(hx - 6, hy, 40, '#c8ff3c', 0.4);
-  // cabinet with a speaker-grille face
   rect(x, y, 72, 64, wood); rect(x, y, 72, 3, woodH); rect(x + 70, y, 2, 64, '#3a2010');
   rect(x + 8, y + 14, 56, 36, '#2a1608');
   for (let i = 0; i < 56; i += 4) rect(x + 8 + i, y + 14, 2, 36, '#4a2a10');
@@ -708,18 +838,16 @@ function drawPhono(cx) {
   for (let i = 0; i < 6; i++) rect(x + 24 + i * 4, y + 38, 2, 3, '#f4f0e0');
   light(x + 36, y + 26, 30, glare, 0.3);
   rect(x + 4, y + 56, 8, 8, '#3a2010'); rect(x + 60, y + 56, 8, 8, '#3a2010');
-  // platter + spinning record
   rect(x + 4, y - 6, 60, 6, '#8a8698'); rect(x + 4, y - 6, 60, 1, '#c8c4d4');
   ctx.fillStyle = '#141018'; ctx.beginPath(); ctx.ellipse(x + 34, y - 9, 26, 4, 0, 0, 7); ctx.fill();
   rect(x + 31, y - 10, 6, 2, '#9ae030'); rect(x + 34 + Math.round(Math.cos(frame * 0.3) * 18), y - 10, 2, 1, '#6a6080');
-  // tonearm
   if (B.arm) {
     const px0 = x + 62, py0 = y - 8, ax = Math.round(B.arm.x - cx), ay = Math.round(B.arm.y);
     rect(px0 - 4, py0 - 6, 8, 8, '#c8c4d4');
     ctx.strokeStyle = '#c8c4d4'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px0, py0 - 2); ctx.quadraticCurveTo((px0 + ax) / 2, Math.min(py0, ay) - 40, ax, ay - 10); ctx.stroke();
     ctx.strokeStyle = '#8a8698'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px0, py0 - 3); ctx.quadraticCurveTo((px0 + ax) / 2, Math.min(py0, ay) - 41, ax, ay - 11); ctx.stroke();
     rect(ax - 5, ay - 14, 10, 8, '#e8e4f0'); rect(ax - 1, ay - 6, 2, 6, '#ffffff');
-    if (B.state === 'needle' && B.t >= 30 && B.t < 52 && (frame & 4)) { rect(Math.round(B.tx - cx) - 8, GROUND - 2, 16, 2, '#ff4040'); text('X', Math.round(B.tx - cx), GROUND - 14, '#ff4040', { align:'center' }); }
+    if (B.state === 'needle' && B.t >= 30 && B.t < 68 && (frame & 4)) { rect(Math.round(B.tx - cx) - 8, GROUND - 2, 16, 2, '#ff4040'); text('X', Math.round(B.tx - cx), GROUND - 14, '#ff4040', { align:'center' }); }
   }
 }
 function drawGloryOne(cx) {
@@ -728,7 +856,6 @@ function drawGloryOne(cx) {
   if (B.state === 'dying' && (frame & 4)) return;
   const fl = B.flash > 0 && (B.flash & 2);
   const img = fl ? pick(HELI.flash, B.face) : pick(B.phase === 2 ? HELI.hurt : HELI.ok, B.face);
-  // spotlight
   if (B.spot) {
     const S = B.spot, sx = Math.round(S.x - cx), hot = S.lock > 0;
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = S.fire > 0 ? 0.6 : hot ? ((frame & 4) ? 0.3 : 0.16) : 0.14;
@@ -740,10 +867,8 @@ function drawGloryOne(cx) {
   }
   ctx.save(); ctx.translate(x, y); ctx.rotate(B.tilt);
   ctx.drawImage(img, -48, -24);
-  // rotor
   const rw = 52 - ((frame >> 1) & 1) * 30;
   rect(-rw - 2, -26, rw * 2, 2, (frame & 1) ? '#c8c4d4' : '#6a6478');
-  // the Reverend in the door
   ctx.drawImage(DEWEY_SMALL, 0, 0, 20, 15, B.face > 0 ? -16 : -4, -10, 20, 15);
   ctx.restore();
   rect(x - 40 * B.face - 1, y - 6, 3, 3, (frame >> 3) & 1 ? '#ff3030' : '#601010');
@@ -756,7 +881,8 @@ function drawDiscs(cx) {
     rect(x - 1, y - 2, 2, 4, '#9ae030');
   }
 }
-function drawBossObj(cx) { if (boss.kind === 'heli') drawGloryOne(cx); else if (boss.kind === 'phono') drawPhono(cx); else if (boss.kind === 'pastor') drawPastor(cx); else if (boss.kind === 'mom') drawMom(cx); else drawKit(cx); }
+const BOSS_DRAW = { heli:drawGloryOne, phono:drawPhono, pastor:drawPastor, mom:drawMom, drummer:drawKit };
+function drawBossObj(cx) { BOSS_DRAW[boss.kind](cx); }
 function drawSkateboard(x, y) {
   rect(x, y, 40, 3, '#e02838'); rect(x, y, 40, 1, '#ff6870'); rect(x - 2, y - 1, 3, 2, '#e02838'); rect(x + 39, y - 1, 3, 2, '#e02838');
   for (const wx of [6, 30]) { rect(x + wx, y + 3, 4, 2, '#8a8698'); disc(x + wx + 2, y + 6, 2, '#ffd850'); }
@@ -774,20 +900,15 @@ function drawPastor(cx) {
     light(x + 30 + B.face * 30, GROUND - 22, 18, '#c8ff3c', 0.4);
     return;
   }
-  let img;
-  if (fl) img = pick(PASTOR.flash, B.face);
-  else if (B.pose === 'strum') img = pick(PASTOR.strum[(frame >> 3) & 1], B.face);
-  else if (B.pose === 'crouch') img = pick(PASTOR.crouch, B.face);
-  else if (B.pose === 'jump') img = pick(PASTOR.jump, B.face);
-  else if (B.pose === 'yell') img = pick(PASTOR.yell, B.face);
-  else img = pick(PASTOR.idle[(frame >> 5) & 1], B.face);
-  ctx.drawImage(img, x, y);
+  const fr = fl ? PASTOR.flash : B.pose === 'strum' ? PASTOR.strum[(frame >> 3) & 1] : (B.pose !== 'idle' && PASTOR[B.pose]) || PASTOR.idle[(frame >> 5) & 1];
+  ctx.drawImage(pick(fr, B.face), x, y);
   if (B.state === 'luge') drawSkateboard(x + 10, GROUND - 9);
   light(x + 30 + B.face * 8, y + 18, 16, '#c8ff3c', 0.4);
 }
 function drawNotes(cx) {
   for (const n of notes) {
     const x = Math.round(n.x - cx), y = Math.round(n.y), c = (n.t >> 3) & 1 ? '#ffd850' : '#ff88cc';
+    if (x < -16 || x > W + 16) continue;
     if (n.ch) { text(n.ch, x - 4, y - 4, (n.t >> 2) & 1 ? '#c8ff3c' : '#ffffff', { shadow:'#3a1060' }); light(x, y, 16, '#c8ff3c', 0.35); continue; }
     disc(x - 2, y + 3, 3, OUT); disc(x - 2, y + 3, 2, c); rect(x, y - 6, 2, 9, OUT); rect(x, y - 6, 1, 9, c); rect(x + 1, y - 6, 3, 2, c);
     light(x, y, 16, c, 0.35);
@@ -798,14 +919,8 @@ function drawMom(cx) {
   const x = Math.round(B.x - cx), y = Math.round(B.y);
   if (B.state === 'gone') { ctx.drawImage(pick(MOM_PURGED, B.face), x, y); return; }
   if (B.state === 'dying' && (frame & 2)) return;
-  let img;
-  if (B.flash > 0 && (B.flash & 2)) img = pick(MOM.flash, B.face);
-  else if (B.pose === 'walk') img = pick(MOM.walk[Math.floor(B.anim * 4) % 4], B.face);
-  else if (B.pose === 'wind') img = pick(MOM.wind, B.face);
-  else if (B.pose === 'toss') img = pick(MOM.toss, B.face);
-  else if (B.pose === 'yell') img = pick(MOM.yell, B.face);
-  else img = pick(MOM.idle[(frame >> 5) & 1], B.face);
-  ctx.drawImage(img, x, y);
+  const fr = (B.flash > 0 && (B.flash & 2)) ? MOM.flash : B.pose === 'walk' ? MOM.walk[Math.floor(B.anim * 4) % 4] : (B.pose !== 'idle' && MOM[B.pose]) || MOM.idle[(frame >> 5) & 1];
+  ctx.drawImage(pick(fr, B.face), x, y);
   light(x + 30 + B.face * 8, y + 18, 16, '#ff4060', 0.4);
 }
 function drawMomStuff(cx) {
@@ -834,16 +949,13 @@ function drawKit(cx) {
     if (B.flash > 0 && (B.flash & 2)) img = B.arms ? DRUM_UP_W : DRUM_DN_W;
     if (!(B.state === 'dying' && (frame & 2))) ctx.drawImage(img, Math.round(B.x - cx), B.y + (B.state === 'dying' ? (frame & 1) : 0));
   } else ctx.drawImage(DRUM_PURGED, Math.round(B.x - cx), B.y + 10);
-  // stands + cymbals
   rect(kx - 52, 146, 1, GROUND - 146, '#8a8698'); rect(kx + 52, 142, 1, GROUND - 142, '#8a8698');
   const sh = B.state === 'crash' && B.t < 40 ? (frame & 2 ? 1 : 0) : 0, cc = B.crashFlash > 0 ? '#ffffff' : '#ffc030';
   rect(kx - 66, 146 + sh, 28, 2, cc); rect(kx - 63, 148 + sh, 22, 1, '#a87010'); rect(kx - 54, 144 + sh, 4, 2, cc);
   rect(kx + 38, 142 - sh, 28, 2, cc); rect(kx + 41, 144 - sh, 22, 1, '#a87010'); rect(kx + 50, 140 - sh, 4, 2, cc);
   if (B.crashFlash > 0) light(kx, 150, 90, '#ffffff', 0.4);
-  // snare + floor tom
   rect(kx - 42, 182, 18, 9, '#c8c4d4'); rect(kx - 42, 182, 18, 2, '#ffffff'); rect(kx - 34, 191, 1, 17, '#8a8698');
   rect(kx + 24, 184, 18, 22, '#a01828'); rect(kx + 24, 184, 18, 2, '#ffffff'); rect(kx + 24, 186, 18, 1, '#c8c4d4'); rect(kx + 24, 204, 18, 1, '#c8c4d4'); rect(kx + 24, 184, 2, 22, '#d02838');
-  // bass drum with the show's logo painted over the band's
   disc(kx, 186, 22, '#c8c4d4'); disc(kx, 186, 20, '#7a1020'); disc(kx, 186, 17, '#f4f0e8');
   for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; rect(kx + Math.round(Math.cos(a) * 12), 186 + Math.round(Math.sin(a) * 12), 2, 2, '#ffd850'); }
   disc(kx, 186, 9, '#ffd850'); disc(kx, 186, 7, '#fff0b0');
@@ -864,26 +976,21 @@ function drawWave(w, cx) {
   for (let i = 0; i < 14; i += 2) { const h = 4 + ((i * 3 + frame) % 8); rect(x + i, gy - h, 2, h, i % 4 ? '#ffc030' : '#ffffff'); }
   light(x + 7, gy - 6, 20, '#ffc030', 0.3);
 }
+const POSE_MODES = new Set(['bang', 'charge', 'dizzy', 'wind', 'toss', 'squat', 'hop', 'strum']);
 function drawHumanoidEntity(set, e, cx, white) {
   const x = Math.round(e.x + 6 - 15 - cx), y = Math.round(e.y + 32 - 39);
   if (x < -40 || x > W + 40) return;
-  let fr;
-  if (e.mode === 'bang' && set.bang) fr = set.bang[(frame >> 2) & 1];
-  else if (e.mode === 'charge' && set.charge) fr = set.charge[(frame >> 2) & 1];
-  else if (e.mode === 'dizzy' && set.dizzy) fr = set.dizzy;
-  else if (e.mode === 'wind' && set.wind) fr = set.wind;
-  else if (e.mode === 'toss' && set.toss) fr = set.toss;
-  else if (e.mode === 'squat' && set.squat) fr = set.squat;
-  else if (e.mode === 'hop' && set.hop) fr = set.hop;
-  else if (e.mode === 'strum' && set.strum) fr = set.strum[(frame >> 2) & 1];
-  else fr = (white ? set.walkW : set.walk)[Math.floor(e.anim) % 4];
+  const m = POSE_MODES.has(e.mode) && set[e.mode];
+  const fr = m ? (Array.isArray(m[0]) ? m[(frame >> 2) & 1] : m) : (white ? set.walkW : set.walk)[Math.floor(e.anim) % 4];
   const im = pick(fr, e.face);
+  const drawSpr = (dx, dy) => {
+    ctx.drawImage(im, dx, dy);
+    if (white && e.mode !== 'walk') { ctx.globalAlpha = 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(im, dx, dy); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+  };
   if (e.slip > 0) {
-    ctx.save(); ctx.translate(x + 15, y + 30); ctx.rotate(-e.face * Math.PI / 2 * Math.min(1, (46 - e.slip) / 6)); ctx.drawImage(im, -15, -30); ctx.restore();
-  } else ctx.drawImage(im, x, y);
-  if (white && !(e.mode === 'walk')) { ctx.globalAlpha = 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(im, x, y); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    ctx.save(); ctx.translate(x + 15, y + 30); ctx.rotate(-e.face * Math.PI / 2 * Math.min(1, (46 - e.slip) / 6)); drawSpr(-15, -30); ctx.restore();
+  } else drawSpr(x, y);
   if (e.mode === 'dizzy') for (let i = 0; i < 3; i++) { const a = frame * 0.15 + i * 2.1; rect(x + 15 + Math.cos(a) * 8, y + 1 + Math.sin(a) * 2, 2, 2, i ? '#ffd850' : '#ffffff'); }
-  // undead eyes glow in the dark
   if (!e.slip) light(x + 15 + e.face * 4, y + 9, 10, '#c8ff3c', 0.35);
 }
 function drawEnemy(e, cx) {
@@ -899,7 +1006,9 @@ function drawEnemy(e, cx) {
   if (e.type === 'sheet') {
     const x = Math.round(e.x - 2 - cx), y = Math.round(e.y - 1);
     if (x < -30 || x > W + 30) return;
-    ctx.globalAlpha = e.mode === 'swoop' ? 1 : 0.88; ctx.drawImage(pick((white ? SHEET_W : SHEET)[Math.floor(e.anim) % 2], e.face), x, y); ctx.globalAlpha = 1;
+    if (e.mode === 'warn' || e.mode === 'swoop') { const sw = e.mode === 'warn' ? 6 + (e.mt >> 2) : 12; ctx.globalAlpha = 0.45; rect(x + 9 - sw, groundYAt(e.x + 7, 0) - 2, sw * 2, 2, '#000'); ctx.globalAlpha = 1; }
+    const wob = e.mode === 'warn' ? ((frame >> 1) & 1) : 0;
+    ctx.globalAlpha = e.mode === 'swoop' ? 1 : 0.88; ctx.drawImage(pick((white ? SHEET_W : SHEET)[Math.floor(e.anim) % 2], e.face), x + wob, y); ctx.globalAlpha = 1;
     light(x + 9 + e.face * 3, y + 7, 14, '#c8ff3c', 0.35);
     return;
   }
@@ -910,22 +1019,32 @@ function drawEnemy(e, cx) {
     return;
   }
   drawHumanoidEntity(SETS[e.type], e, cx, white);
+  if (e.mode === 'conga' && e.idx === 0) { const nx = Math.round(e.x + 6 - cx), ny = Math.round(e.y - 14 + Math.sin(frame * 0.15) * 3), c = (frame >> 4) & 1 ? '#ffd850' : '#ff88cc'; disc(nx - 2, ny + 3, 2, c); rect(nx, ny - 4, 1, 7, c); rect(nx + 1, ny - 4, 3, 1, c); }
 }
 const SETS = { mosher:MOSHER, pusher:PUSHER, aerobic:AEROBIC, airg:AIRG };
-const DAZED_LINES = { mosher:'WHAT YEAR IS IT?', pusher:'WHY AM I IN A TIE?', aerobic:'MY LEGS HURT', airg:'WHERE\'S MY GUITAR?' };
+const DAZED_LINES = {
+  mosher:['WHAT YEAR IS IT?', 'WHO PUT ME IN A VEST?', 'MY HAIR SMELLS LIKE PUKE', 'DID I MISS THE ENCORE?'],
+  pusher:['WHY AM I IN A TIE?', 'I OWE WHO $500?', 'I SOLD PAMPHLETS?!', 'MY GLASSES ARE FAKE'],
+  aerobic:['MY LEGS HURT', 'HOW MANY JUMPING JACKS?', 'I HATE LEG WARMERS'],
+  airg:['WHERE\'S MY GUITAR?', 'WAS I... AIR PIANO?', 'MY FINGERS ARE TIRED'],
+};
 function drawDazed(d, cx) {
   const set = SETS[d.type];
   if (!d.tv && d.t > 110 && (frame & 2)) return;
   const x = Math.round(d.x + 6 - 15 - cx), y = Math.round(d.y + 32 - 39);
+  if (x < -40 || x > W + 40) return;
   ctx.drawImage(pick(set.dazed[Math.floor(d.anim) % 4], d.face), x, y);
   if (d.zap && (frame & 2)) { ctx.globalAlpha = 0.6; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(pick(set.dazed[0], d.face), x, y); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
-  if (d.t > 10 && d.t < 80 && !d.tv) text(DAZED_LINES[d.type], x + 15, y - 10, '#c8c4d4', { align:'center', shadow:'#000' });
+  if (d.t > 10 && d.t < 80 && !d.tv && DAZED_LINES[d.type]) {
+    const str = seedPick(DAZED_LINES[d.type], d.seed !== undefined ? d.seed : d.x | 0), hw = str.length * 4 + 2;
+    text(str, Math.round(Math.max(hw, Math.min(W - hw, x + 15))), y - 10, '#c8c4d4', { align:'center', shadow:'#000' });
+  }
 }
 function heroFrame(face, forceMode) {
   const set = P.punch > 0 && (P.punch > 120 || (frame >> 3) & 1) ? HERO_PUNCH : P.turbo > 0 && (P.turbo > 120 || (frame >> 3) & 1) ? HERO_TURBO : HERO;
   const pk = P.pukeT > 0;
   let fr;
-  if (forceMode === 'hurt' || (P.inv > 80 && state === 'play')) fr = set.hurt;
+  if (forceMode === 'hurt' || (P.inv > 110 && state === 'play')) fr = set.hurt;
   else if (P.fartT > 0) fr = set.fart;
   else if (P.snotT > 0 && P.onGround) fr = set.snot;
   else if (!P.onGround) fr = P.vy < 0 ? (pk ? set.jumpP : set.jump) : (pk ? set.fallP : set.fall);
@@ -934,24 +1053,30 @@ function heroFrame(face, forceMode) {
   return pick(fr, face);
 }
 function drawPlayer(cx) {
-  if (P.inv > 0 && P.inv <= 80 && (frame >> 2) & 1) return;
+  if (P.inv > 0 && P.inv <= 110 && (frame >> 2) & 1) return;
   ctx.drawImage(heroFrame(P.face), Math.round(P.x - 9 - cx), Math.round(P.y - 7));
   if (P.punch > 0) light(P.x + 6 - cx, P.y + 14, 34, '#ff60c0', 0.35);
+  else if (P.turbo > 0) light(P.x + 6 - cx, P.y + 14, 34, '#40e0ff', 0.28);
   else light(P.x + 6 - cx, P.y + 14, 30, null);
 }
 function drawParts(cx) {
   for (const p of parts) {
+    const px = p.x - cx; if (px < -20 || px > W + 20 || p.y < -20 || p.y > H + 20) continue;
     if (p.spr) {
       if (p.life < 25 && (frame & 2)) continue;
-      if (p.spin) { ctx.save(); ctx.translate(Math.round(p.x - cx + 6), Math.round(p.y + 6)); ctx.rotate(p.life * 0.2); ctx.drawImage(p.spr, -6, -6); ctx.restore(); }
-      else ctx.drawImage(p.spr, Math.round(p.x - cx), Math.round(p.y));
-    } else if (p.dollar) text('$', Math.round(p.x - cx), Math.round(p.y), '#ffd850', { shadow:'#000' });
-    else { const s = p.sq ? 2 : (p.life > 25 ? 2 : 1); rect(p.x - cx, p.y, s, s, p.c); }
+      if (p.spin) { ctx.save(); ctx.translate(Math.round(px + 6), Math.round(p.y + 6)); ctx.rotate(p.life * 0.2); ctx.drawImage(p.spr, -6, -6); ctx.restore(); }
+      else ctx.drawImage(p.spr, Math.round(px), Math.round(p.y));
+    } else if (p.dollar) text('$', Math.round(px), Math.round(p.y), '#ffd850', { shadow:'#000' });
+    else { const s = p.sq ? 2 : (p.life > 25 ? 2 : 1); rect(px, p.y, s, s, p.c); }
   }
   for (const b of beams) {
     ctx.strokeStyle = (frame & 2) ? '#80c8ff' : '#ffffff'; ctx.lineWidth = 2; ctx.beginPath();
     ctx.moveTo(b.x0 - cx, b.y0);
-    for (let i = 1; i <= 6; i++) ctx.lineTo(b.x0 - cx + (b.x1 - b.x0) * i / 6 + (i < 6 ? (Math.random() - 0.5) * 8 : 0), b.y0 + (b.y1 - b.y0) * i / 6 + (i < 6 ? (Math.random() - 0.5) * 8 : 0));
+    for (let i = 1; i <= 6; i++) {
+      const jx = i < 6 ? (vhash(frame * 31 + i * 97 + (b.x0 | 0)) - 0.5) * 8 : 0;
+      const jy = i < 6 ? (vhash(frame * 47 + i * 53 + (b.y0 | 0)) - 0.5) * 8 : 0;
+      ctx.lineTo(b.x0 - cx + (b.x1 - b.x0) * i / 6 + jx, b.y0 + (b.y1 - b.y0) * i / 6 + jy);
+    }
     ctx.stroke(); light(b.x1 - cx, b.y1, 30, '#80c8ff', 0.4);
   }
   for (const p of pops) {
@@ -964,7 +1089,7 @@ function drawForeground(cx) {
   const fx = cx * 1.35;
   const off = fx % 640;
   for (let x = -off - 60; x < W + 60; x += 640) {
-    const px0 = Math.round(x + 200);
+    const px0 = Math.round(x + 360);
     rect(px0, HUD, 11, H - HUD, '#0a0610'); rect(px0 + 9, HUD, 2, H - HUD, '#1e1424'); rect(px0 - 4, HUD, 19, 8, '#0a0610');
     ctx.strokeStyle = '#0a0610'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px0 + 16, HUD + 30); ctx.quadraticCurveTo(px0 + 70, HUD + 80, px0 + 130, HUD + 34); ctx.stroke();
   }
@@ -979,8 +1104,17 @@ function drawHUD() {
   bands(0, 0, W, HUD, ['#2e1838', '#26142e', '#1e1026', '#180c1e']);
   rect(0, HUD - 1, W, 1, '#6a3a80'); rect(0, HUD - 2, W, 1, '#0a0410');
   for (let i = 0; i < 3; i++) ctx.drawImage(i < P.hearts ? HEART : HEART_E, 6 + i * 13, 3);
-  const punch = P.punch > 0;
-  text(punch ? 'PUNCH' : P.turbo > 0 ? 'TURBO' : 'BELLY', 6, 15, punch ? '#ff88cc' : P.turbo > 0 ? '#60e8ff' : '#c8c4d4');
+  const punch = P.punch > 0, turbo = P.turbo > 0;
+  text(punch ? 'PUNCH' : turbo ? 'TURBO' : 'BELLY', 6, 15, punch ? '#ff88cc' : turbo ? '#60e8ff' : '#c8c4d4');
+  if (punch) {
+    rect(48, 5, 34, 6, '#0a0410'); rect(48, 5, 34, 1, '#6a3a80');
+    rect(49, 6, Math.max(1, Math.round(P.punch / 600 * 32)), 4, '#ff60c0');
+  }
+  if (turbo) {
+    const tx = punch ? 86 : 48, tw = punch ? 36 : 74;
+    rect(tx, 5, tw, 6, '#0a0410'); rect(tx, 5, tw, 1, '#6a3a80');
+    rect(tx + 1, 6, Math.max(1, Math.round(P.turbo / 600 * (tw - 2))), 4, '#60e8ff');
+  }
   rect(48, 14, 74, 8, '#0a0410'); rect(48, 14, 74, 1, '#6a3a80');
   const fw = Math.round(P.belly / 100 * 72), low = P.belly < 15 && (frame >> 3) & 1;
   const cols = punch ? ['#ffb0e0', '#ff60c0', '#c83090'] : low ? ['#ff8080', '#e02838', '#a01020'] : ['#d8ff70', '#8ad020', '#4a8a10'];
@@ -989,55 +1123,66 @@ function drawHUD() {
   ctx.globalAlpha = P.record ? 1 : 0.3; ctx.drawImage(RECORD, 216, 5); ctx.globalAlpha = 1;
   text('FLOOR', 270, 4, '#80c8ff'); text(L.label, 286, 14, '#f4f0ff');
   if (boss.state !== 'wait' && boss.state !== 'gone') {
-    const n = boss.state === 'intro' ? Math.min(BOSS_HP, Math.floor(boss.t / 5)) : Math.max(0, boss.hp);
+    const introLen = boss.kind === 'heli' ? 140 : 120;
+    const n = boss.state === 'intro' ? Math.min(BOSS_HP, Math.floor((boss.t / introLen) * BOSS_HP)) : Math.max(0, boss.hp);
     const bx0 = 302, by0 = 36, bh = BOSS_HP * 3 + 4;
-    rect(bx0, by0, 10, bh, '#0a0410'); rect(bx0, by0, 10, 1, '#ffffff'); rect(bx0, by0 + bh - 1, 10, 1, '#ffffff'); rect(bx0, by0, 1, bh, '#ffffff'); rect(bx0 + 9, by0, 1, bh, '#ffffff');
+    frameBox(bx0, by0, 10, bh, '#0a0410', '#ffffff');
     for (let i = 0; i < BOSS_HP; i++) { const y = by0 + bh - 4 - i * 3; rect(bx0 + 2, y, 6, 2, i < n ? '#ffc030' : '#3a2010'); if (i < n) rect(bx0 + 2, y, 6, 1, '#fff0a0'); }
   }
 }
+const THEME_DARK = { house:0.34, upstairs:0.44, attic:0.62, roof:0.46 };
 function drawPlayScene() {
-  lights = [];
-  const sx = shake ? Math.round((Math.random() * 2 - 1) * Math.min(3, shake)) : 0, sy = shake ? Math.round((Math.random() * 2 - 1) * Math.min(2, shake)) : 0;
+  lights.length = 0;
+  const sh = state === 'pause' ? 0 : shake;
+  const sx = sh ? Math.round((vhash(frame * 13 + 1) * 2 - 1) * Math.min(3, sh)) : 0;
+  const sy = sh ? Math.round((vhash(frame * 17 + 7) * 2 - 1) * Math.min(2, sh)) : 0;
   const cx = Math.round(cam);
-  ctx.save(); ctx.translate(sx, sy);
   rect(0, HUD, W, H - HUD, '#0a0610');
+  ctx.save(); ctx.translate(sx, sy);
   drawWall(cx); drawProps(cx); drawDoor(cx); drawTiles(cx); drawTrash(cx); drawLamps(cx); drawPuddles(cx);
   for (const tv of tvs) drawTV(tv, cx);
-  drawGag(cx); drawPickups(cx); drawBossObj(cx);
+  drawGag(cx); for (const t of toys) drawToy(t, Math.round(t.x - cx)); drawPickups(cx); drawBossObj(cx);
   for (const d of dazed) drawDazed(d, cx);
   for (const e of enemies) drawEnemy(e, cx);
   if (state !== 'dying') drawPlayer(cx);
   else { ctx.save(); ctx.translate(Math.round(P.x + 6 - cx), Math.round(P.y + 16)); ctx.scale(1, -1); ctx.drawImage(heroFrame(P.face, 'hurt'), -15, -20); ctx.restore(); }
-  for (const b of blobs) { ctx.drawImage(BLOB, Math.round(b.x - cx), Math.round(b.y)); }
+  for (const b of blobs) { const x = Math.round(b.x - cx); if (x > -16 && x < W + 16) ctx.drawImage(BLOB, x, Math.round(b.y)); }
   for (const c of clouds) {
+    const x = c.x - cx; if (x < -c.r - 16 || x > W + c.r + 16) continue;
     const fade = Math.min(1, c.life / 30);
     for (let i = 0; i < 6; i++) {
       const a = i * 1.05 + c.life * 0.03, rr = c.r * (0.55 + (i % 3) * 0.15);
-      ctx.globalAlpha = 0.42 * fade; disc(c.x - cx + Math.cos(a) * c.r * 0.45, c.y + Math.sin(a) * c.r * 0.35, Math.max(2, Math.round(rr)), i % 2 ? '#8a9a38' : '#a8b048');
+      ctx.globalAlpha = 0.42 * fade; disc(x + Math.cos(a) * c.r * 0.45, c.y + Math.sin(a) * c.r * 0.35, Math.max(2, Math.round(rr)), i % 2 ? '#8a9a38' : '#a8b048');
     }
     ctx.globalAlpha = 0.6 * fade;
-    for (let i = -1; i <= 1; i++) { const sx = c.x - cx + i * c.r * 0.5, sy = c.y - c.r - 2; for (let k = 0; k < 5; k++) rect(sx + Math.round(Math.sin((c.life + k * 3 + i * 7) * 0.4) * 2), sy - k * 2, 1, 1, '#d8d070'); }
+    for (let i = -1; i <= 1; i++) { const sx0 = x + i * c.r * 0.5, sy0 = c.y - c.r - 2; for (let k = 0; k < 5; k++) rect(sx0 + Math.round(Math.sin((c.life + k * 3 + i * 7) * 0.4) * 2), sy0 - k * 2, 1, 1, '#d8d070'); }
     ctx.globalAlpha = 1;
   }
-  for (const s of snots) ctx.drawImage(pick(pair_SNOT, s.face), Math.round(s.x - cx), Math.round(s.y));
-  for (const t of tracts) { ctx.save(); ctx.translate(Math.round(t.x - cx), Math.round(t.y)); ctx.rotate(t.rot * 0.25); ctx.drawImage(TRACT, -5, -4); ctx.restore(); }
+  for (const s of snots) { const x = Math.round(s.x - cx); if (x > -16 && x < W + 16) ctx.drawImage(pick(pair_SNOT, s.face), x, Math.round(s.y)); }
+  for (const t of tracts) { const x = Math.round(t.x - cx); if (x > -16 && x < W + 16) { ctx.save(); ctx.translate(x, Math.round(t.y)); ctx.rotate(t.rot * 0.25); ctx.drawImage(TRACT, -5, -4); ctx.restore(); } }
   for (const s of sticks) drawStick(s, cx);
   for (const w of waves) drawWave(w, cx);
   drawMomStuff(cx); drawNotes(cx); drawDiscs(cx);
+  if (smite && !smite.e.gone) {
+    const sx0 = Math.round(smite.e.x + smite.e.w / 2 - cx), sy0 = Math.round(smite.e.y - 8);
+    for (let k = 0; k < 4; k++) rect(sx0 + Math.round((vhash(frame * 19 + k * 73) - 0.5) * 14), sy0 - vhash(frame * 29 + k * 41) * 14, 2, 2, (frame & 2) ? '#fff0a0' : '#80c8ff');
+    light(sx0, sy0, 24, '#fff0a0', 0.4); if ((frame >> 2) & 1) text('!', sx0 - 3, sy0 - 24, '#fff0a0', { shadow:'#000' });
+  }
   drawParts(cx);
-  drawLighting(flashT > 0 ? 0.08 : { house:0.34, upstairs:0.44, attic:0.62, roof:0.46 }[L.theme] || 0.6);
+  const inDark = DARK.some(([a, b]) => P.x > a * T - 40 && P.x < b * T + 40);
+  drawLighting(flashT > 0 ? 0.08 : inDark ? 0.86 : THEME_DARK[L.theme] || 0.6);
   if (L.theme === 'roof') drawRain();
-  if (L.theme === 'basement') drawForeground(cx);
+  if (L.theme === 'basement' && !camLock) drawForeground(cx);
   ctx.restore();
+  if (inDark && (frame >> 5) & 1) text('LIGHTS OUT', 160, HUD + 6, '#a8a4b8', { align:'center', shadow:'#000' });
   drawHUD();
   if (demo && (frame >> 5) & 1) text('DEMO PLAY \u00B7 PRESS ANY BUTTON', 160, H - 12, '#c8ff3c', { align:'center', shadow:'#000' });
   if (boss.state === 'intro' && (boss.t >> 3) % 2 === 0) {
     rect(60, 96, 200, 34, '#0a0410'); rect(60, 96, 200, 1, '#ff5060'); rect(60, 129, 200, 1, '#ff5060');
-    text(L.bossName[0], 160, 102, '#ff5060', { align:'center' }); text(L.bossName[1], 160, 116, '#f4f0ff', { align:'center', scale:1 });
+    text(L.bossName[0], 160, 102, '#ff5060', { align:'center' }); text(L.bossName[1], 160, 116, '#f4f0ff', { align:'center' });
   }
 }
 
-/* ---------- cutscene art ---------- */
 function bigTV(cx, cy, w, h, inner) {
   rect(cx - w / 2 - 8, cy - h / 2 - 8, w + 16, h + 20, '#6a3a18'); rect(cx - w / 2 - 8, cy - h / 2 - 8, w + 16, 3, '#a86438');
   rect(cx - w / 2 - 8, cy + h / 2 + 9, w + 16, 3, '#3a1c08');
@@ -1053,10 +1198,16 @@ function gloryScreen(x, y, w, h, title) {
   rect(x, y + h - 9, w, 9, '#a01828');
   text('CALL 1-800-GLORY-$$', x + w - ((frame) % (w + 160)), y + h - 9, '#ffd850');
 }
+function tvPanel(tvTitle, heading, extra, customTV) {
+  rect(0, 0, W, 164, '#0c0818');
+  bigTV(84, 80, 144, 118, customTV || ((x, y, w, h) => gloryScreen(x, y, w, h, tvTitle)));
+  text(heading, 240, 14, '#ffd850', { align:'center', bands:GOLD, shadow:'#3a1060' });
+  rect(166, 28, 148, 1, '#6a3a80');
+  if (extra) extra();
+}
 function sceneBasement() {
   for (let x = 0; x < W; x += 96) ctx.drawImage(WALL, 0, 0, 96, 164, x, 0, 96, 164);
   rect(0, 140, W, 24, '#4a4656'); rect(0, 140, W, 2, '#a09cb0');
-  lights = [];
   const t = frame;
   for (let i = 0; i < 4; i++) { const cx = 60 + i * 66, col = ['#ff60c0', '#40c0ff', '#ffc030', '#60ff90'][(i + (t >> 5)) % 4]; ctx.globalAlpha = 0.18; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx - 40 + Math.sin(t * 0.03 + i) * 30, 140); ctx.lineTo(cx + 40 + Math.sin(t * 0.03 + i) * 30, 140); ctx.fill(); ctx.globalAlpha = 1; }
   drawBanner(110, 14, 'VOMITRON', '#ff70c0');
@@ -1108,26 +1259,19 @@ function scenePuke() {
   ctx.drawImage(HERO.idleP[0][0], 0, 0, 30, 40, 50, 20, 90, 120);
   for (let i = 0; i < 5; i++) { const ph = (frame * 2 + i * 30) % 150; ctx.drawImage(BLOB, 0, 0, 9, 9, 140 + ph, 66 - ph * 0.4 + ph * ph * 0.004, 18, 18); }
 }
+const FILTH_ROWS = ['#1 VOMITRON', '#2 SKULLDRIFT', '#3 DOOM PIZZA', '#4 BLOOD GOAT'];
 function sceneFilthList() {
-  rect(0, 0, W, 164, '#0c0818');
-  bigTV(84, 80, 144, 118, (x, y, w, h) => gloryScreen(x, y, w, h, 'P.U.R.E.'));
-  text('THE FILTH LIST', 240, 14, '#ffd850', { align:'center', bands:GOLD, shadow:'#3a1060' });
-  rect(166, 28, 148, 1, '#6a3a80');
-  const rows = ['#1 VOMITRON', '#2 SKULLDRIFT', '#3 DOOM PIZZA', '#4 BLOOD GOAT'];
-  rows.forEach((r, i) => { if (stateT > 20 + i * 18) text(r, 172, 38 + i * 16, i === 0 ? ((frame >> 3) & 1 ? '#ff5060' : '#ffffff') : '#ffd850', { shadow:'#000' }); });
-  if (stateT > 100) {
-    ctx.save(); ctx.translate(244, 128); ctx.rotate(-0.12);
-    rect(-62, -14, 124, 28, '#f4f0e8'); rect(-60, -12, 120, 24, '#101010');
-    text('WARNING:', 0, -9, '#f4f0e8', { align:'center' }); text('PUKE CONTENT', 0, 2, '#f4f0e8', { align:'center' });
-    ctx.restore();
-  }
+  tvPanel('P.U.R.E.', 'THE FILTH LIST', () => {
+    FILTH_ROWS.forEach((r, i) => { if (stateT > 20 + i * 18) text(r, 172, 38 + i * 16, i === 0 ? ((frame >> 3) & 1 ? '#ff5060' : '#ffffff') : '#ffd850', { shadow:'#000' }); });
+    if (stateT > 100) {
+      ctx.save(); ctx.translate(244, 128); ctx.rotate(-0.12);
+      rect(-62, -14, 124, 28, '#f4f0e8'); rect(-60, -12, 120, 24, '#101010');
+      text('WARNING:', 0, -9, '#f4f0e8', { align:'center' }); text('PUKE CONTENT', 0, 2, '#f4f0e8', { align:'center' });
+      ctx.restore();
+    }
+  });
 }
-function sceneSevenSigns() {
-  rect(0, 0, W, 164, '#0c0818');
-  bigTV(84, 80, 144, 118, (x, y, w, h) => gloryScreen(x, y, w, h, '7 SIGNS YOUR'));
-  text('TEEN SERVES SATAN', 240, 16, '#ffd850', { align:'center', bands:GOLD, shadow:'#3a1060' });
-  rect(164, 30, 150, 1, '#6a3a80');
-}
+function sceneSevenSigns() { tvPanel('7 SIGNS YOUR', 'TEEN SERVES SATAN'); }
 function sceneGameOver() {
   rect(0, 0, W, 164, '#0c0818');
   bigTV(160, 78, 140, 84, (x, y, w, h) => gloryScreen(x, y, w, h, null));
@@ -1149,12 +1293,10 @@ const BROADCAST = [
   { art:sceneSevenSigns, text:'"IF YOU SEE EVEN ONE SIGN, CALL NOW. OPERATORS ARE STANDING BY. AND SON, IF YOU\'RE WATCHING: I SEE YOU."' },
 ];
 function sceneToyBox() {
-  rect(0, 0, W, 164, '#0c0818');
-  bigTV(84, 80, 144, 118, (x, y, w, h) => gloryScreen(x, y, w, h, 'P.U.R.E. WATCH'));
-  text('THE DEVIL\'S TOY BOX', 240, 14, '#ffd850', { align:'center', bands:GOLD, shadow:'#3a1060' });
-  rect(166, 28, 148, 1, '#6a3a80');
-  for (let i = 0; i < 9; i++) { const fh = 8 + ((frame >> 2) + i * 3) % 8; rect(170 + i * 16, 150 - fh, 10, fh, i % 2 ? '#ff7020' : '#ffc030'); }
-  light(240, 144, 60, '#ff7020', 0.3);
+  tvPanel('P.U.R.E. WATCH', 'THE DEVIL\'S TOY BOX', () => {
+    ctx.globalAlpha = 0.16; disc(240, 144, 42, '#ff7020'); ctx.globalAlpha = 1;
+    for (let i = 0; i < 9; i++) { const fh = 8 + ((frame >> 2) + i * 3) % 8; rect(170 + i * 16, 150 - fh, 10, fh, i % 2 ? '#ff7020' : '#ffc030'); }
+  });
 }
 const BROADCAST_F1 = [
   { art:sceneToyBox, song:'glory', text:'"THIS WEEK ON P.U.R.E. WATCH: THE DEVIL\'S TOY BOX. WE BURN THEM ALL, LIVE, FOR THE CHILDREN."',
@@ -1162,12 +1304,10 @@ const BROADCAST_F1 = [
   { art:sceneToyBox, text:'"SON, YOU MAY HAVE BEATEN ONE MOTHER. P.U.R.E. HAS TEN THOUSAND OF THEM. CALL NOW."' },
 ];
 function sceneCloth() {
-  rect(0, 0, W, 164, '#0c0818');
-  bigTV(84, 80, 144, 118, (x, y, w, h) => gloryScreen(x, y, w, h, 'GLORY CLOTH'));
-  text('ONLY $49.95', 240, 14, '#ffd850', { align:'center', bands:GOLD, shadow:'#3a1060' });
-  rect(166, 28, 148, 1, '#6a3a80');
-  const sw = Math.sin(frame * 0.08) * 2;
-  ctx.save(); ctx.translate(84, 54 + sw); ctx.rotate(-0.08); rect(-20, -9, 40, 18, '#f8f0d0'); rect(-20, -9, 40, 2, '#ffffff'); rect(-6, -6, 12, 9, '#e8d8a0'); text('$', -4, -6, '#c89838'); ctx.restore();
+  tvPanel('GLORY CLOTH', 'ONLY $49.95', () => {
+    const sw = Math.sin(frame * 0.08) * 2;
+    ctx.save(); ctx.translate(84, 54 + sw); ctx.rotate(-0.08); rect(-20, -9, 40, 18, '#f8f0d0'); rect(-20, -9, 40, 2, '#ffffff'); rect(-6, -6, 12, 9, '#e8d8a0'); text('$', -4, -6, '#c89838'); ctx.restore();
+  });
 }
 const BROADCAST_F2 = [
   { art:sceneCloth, song:'glory', text:'"FRIENDS, THIS GENUINE GLORY CLOTH HAS BEEN SOAKED IN MY OWN HOLY SWEAT. IT CURES:"',
@@ -1175,26 +1315,23 @@ const BROADCAST_F2 = [
   { art:sceneCloth, text:'"SON, I SEE YOU\'VE MADE IT TO THE ATTIC STAIRS. THAT\'S WHERE THIS HOUSE KEEPS WHAT IT\'S ASHAMED OF. COME ON UP."' },
 ];
 function sceneChopper() {
-  rect(0, 0, W, 164, '#0c0818');
-  bigTV(84, 80, 144, 118, (x, y, w, h) => {
+  tvPanel(null, 'TONIGHT, LIVE', null, (x, y, w, h) => {
     bands(x, y, w, h, ['#0a0820', '#141030', '#221844', '#2c1c4c']);
     for (let i = 0; i < 20; i++) rect(x + ((i * 37 + frame) % w), y + (i * 23) % h, 1, 3, '#6a78a8');
     ctx.save(); ctx.translate(x + w / 2, y + 48 + Math.sin(frame * 0.05) * 3); ctx.drawImage(HELI.ok[0], -48, -24); ctx.drawImage(DEWEY_SMALL, 0, 0, 20, 15, -16, -10, 20, 15); rect(-50, -26, 100, 2, '#c8c4d4'); ctx.restore();
     rect(x, y + h - 9, w, 9, '#a01828'); text('LIVE: GLORY ONE', x + w - (frame % (w + 140)), y + h - 9, '#ffd850');
   });
-  text('TONIGHT, LIVE', 240, 14, '#ffd850', { align:'center', bands:GOLD, shadow:'#3a1060' });
-  rect(166, 28, 148, 1, '#6a3a80');
 }
 const BROADCAST_F3 = [
   { art:sceneChopper, song:'glory', text:'"FRIENDS, I AM IN THE GLORY ONE, FLYING TO THAT HOUSE. TONIGHT, ON THAT ROOF, THE ROCK GETS CAST OUT OF THAT GIRL. LIVE."',
     items:['PLEDGE GOAL:', '$1,000,000', '', 'PLEDGED:', '$12', '', 'CALL NOW'] },
   { art:sceneChopper, text:'"AND SON? IF YOU\'RE COMING UP TO THAT ROOF, BRING YOUR CHECKBOOK."' },
 ];
+const COLOR_BARS = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
 function sceneSignalLost() {
   rect(0, 0, W, 164, '#0c0818');
   bigTV(160, 78, 170, 120, (x, y, w, h) => {
-    const cols = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
-    cols.forEach((c, i) => rect(x + Math.floor(i * w / 7), y, Math.ceil(w / 7) + 1, h * 0.7, c));
+    COLOR_BARS.forEach((c, i) => rect(x + Math.floor(i * w / 7), y, Math.ceil(w / 7) + 1, h * 0.7, c));
     rect(x, y + h * 0.7, w, h * 0.3, '#101018');
     rect(x + 30, y + 40, w - 60, 22, '#000000'); text('SIGNAL LOST', x + w / 2, y + 47, '#ffffff', { align:'center' });
   });
@@ -1244,17 +1381,18 @@ const BROADCASTS = { b1:BROADCAST, f1:BROADCAST_F1, f2:BROADCAST_F2, f3:BROADCAS
 const GAMEOVER = [
   { art:sceneGameOver, song:'glory', text:'"SON, THAT WASN\'T PUKE. THAT WAS SIN LEAVING YOUR BODY. CONTINUE? CALL NOW."' },
 ];
-function runScenes(list, done, isOver) {
-  sceneList = list; sceneIdx = 0; afterScene = done; state = 'scene'; stateT = 0;
+function runScenes(list, done) {
+  sceneList = list; sceneIdx = 0; afterScene = done; state = 'scene'; stateT = 0; syncFloorBadges();
   if (list[0].song) playSong(list[0].song);
 }
+const sceneDoneT = sc => Math.max(Math.ceil(sc.text.length * 1.6), sc.items && sc.items.length ? 30 + (sc.items.length - 1) * 22 + 1 : 0);
 function updateScene() {
-  const sc = sceneList[sceneIdx], full = sc.text.length, shown = Math.floor(stateT / 1.6);
+  const sc = sceneList[sceneIdx], full = sc.text.length, shown = Math.floor(stateT / 1.6), doneT = sceneDoneT(sc);
   if (shown <= full && stateT % 4 === 0) sfx('type');
   const finish = () => { const cb = afterScene; afterScene = null; cb && cb(); };
   if (pressed.start && sceneList === INTRO) { finish(); return; }
   if (pressed.jump || pressed.fire || pressed.start) {
-    if (shown < full) stateT = Math.ceil(full * 1.6) + 1;
+    if (stateT < doneT) stateT = doneT;
     else if (sceneIdx < sceneList.length - 1) { sceneIdx++; stateT = 0; sfx('select'); if (sceneList[sceneIdx].song) playSong(sceneList[sceneIdx].song); }
     else finish();
   }
@@ -1268,13 +1406,15 @@ function drawScene() {
   let used = 0;
   wrap(sc.text, 37).forEach((ln, i) => { const part = shown.slice(used, used + ln.length); used += ln.length + 1; text(part, 12, 174 + i * 12, '#f4f0ff'); });
   if (sc.items) sc.items.forEach((it, i) => { if (stateT > 30 + i * 22) text(it, 166, 40 + i * 16, i === 6 ? '#ff5060' : '#ffd850', { shadow:'#000' }); });
-  if (shown.length >= sc.text.length && (frame >> 4) & 1) text(sceneIdx < sceneList.length - 1 ? 'NEXT ►' : (sceneList === GAMEOVER ? 'CONTINUE ►' : 'GO ►'), W - 10, 226, '#c8ff3c', { align:'right' });
+  if (stateT >= sceneDoneT(sc) && (frame >> 4) & 1) text(sceneIdx < sceneList.length - 1 ? 'NEXT ►' : (sceneList === GAMEOVER ? 'CONTINUE ►' : 'GO ►'), W - 10, 226, '#c8ff3c', { align:'right' });
   if (sceneList === INTRO) text('START: SKIP', 12, 226, '#5a5468');
 }
 
-/* ---------- title ---------- */
 const STARS = Array.from({ length:70 }, (_, i) => { const r = rng(i * 97 + 3); return [Math.floor(r() * W), Math.floor(r() * 150), Math.floor(r() * 60)]; });
-const DRIPS = Array.from({ length:14 }, (_, i) => ({ x:30 + i * 19 + (i % 3) * 4, len:Math.random() * 14, sp:0.05 + Math.random() * 0.12 }));
+const DRIPS = Array.from({ length:14 }, (_, i) => { const r = rng(i * 19 + 5); return { x:30 + i * 19 + (i % 3) * 4, len:r() * 14, sp:0.05 + r() * 0.12 }; });
+const FLOOR_COL = { b1:'#a8a4b8', f1:'#80c8ff', f2:'#ff88cc', f3:'#ffd850', rf:'#c8ff3c' };
+const PAUSE_MENU = ['RESUME', 'RESTART FLOOR', 'TITLE SCREEN'];
+const PAUSE_KEYS = [['A', 'Z', 'JUMP'], ['B', 'X', 'PUKE'], ['\u2191B', '\u2191X', 'LOB'], ['X', 'C', 'SNOT ROCKET'], ['Y', 'V', 'FART']];
 function drawHouse(t) {
   const cx = 168, gy = 214, x0 = 92, x1 = 244;
   for (let r = 0; r <= 42; r++) { const hw = Math.round(r * 1.85) + 2, y = 100 + r; rect(cx - hw, y, hw * 2, 1, r % 4 === 0 ? '#1e1028' : '#160a20'); rect(cx - hw, y, 2, 1, '#6a3a90'); }
@@ -1301,7 +1441,6 @@ function drawHeli(x, y) {
   rect(x - 12, y + 3, 1, 1, (frame >> 3) & 1 ? '#ff3030' : '#601010');
 }
 function drawTitle() {
-  lights = [];
   bands(0, 0, W, 214, ['#06020e', '#0a0418', '#100622', '#18082c', '#220c36', '#2e1040', '#3a1448', '#4a1a4c']);
   for (const [x, y, ph] of STARS) if (((frame + ph * 4) >> 4) % 7) rect(x, y, 1, 1, ph % 5 ? '#a8a4c8' : '#ffffff');
   disc(270, 96, 16, '#f4ecd0'); disc(266, 92, 3, '#d8ccb0'); disc(276, 102, 2, '#d8ccb0');
@@ -1315,25 +1454,33 @@ function drawTitle() {
   drawHeli(hx, hy);
   text('HEAVY METAL', 160, 8, '#ffffff', { align:'center', scale:2, bands:CHROME, shadow:'#a01828' });
   text('VOMIT PARTY', 160, 28, '#c8ff3c', { align:'center', scale:3, bands:SLIME, shadow:'#000' });
-  for (const d of DRIPS) { d.len += d.sp; if (d.len > 18) d.len = 0; rect(d.x, 52, 2, Math.floor(d.len), '#58a010'); if (d.len > 2) rect(d.x - 1, 52 + Math.floor(d.len), 4, 3, '#a8e030'); }
+  for (const d of DRIPS) { const len = Math.floor((d.len + frame * d.sp) % 18); rect(d.x, 52, 2, len, '#58a010'); if (len > 2) rect(d.x - 1, 52 + len, 4, 3, '#a8e030'); }
   if ((frame >> 5) & 1 || frame < 30) text('PRESS START', 160, 222, '#ffffff', { align:'center', shadow:'#000' });
   text('HI ' + pad6(hiscore), 6, 232, '#6a6478');
-  text('\u25C4 START: FLOOR ' + LEVELS[startFloor].label + ' \u25BA', 160, 207, ({ b1:'#a8a4b8', f1:'#80c8ff', f2:'#ff88cc', f3:'#ffd850', rf:'#c8ff3c' })[startFloor], { align:'center', shadow:'#000' });
+  rect(64, 204, 192, 13, '#09060f'); rect(64, 204, 192, 1, '#3a2850'); rect(64, 216, 192, 1, '#3a2850');
+  text('\u25C4 START: FLOOR ' + LEVELS[startFloor].label + ' \u25BA', 160, 207, FLOOR_COL[startFloor], { align:'center', shadow:'#000' });
   text('©198X BARFTRONICS', 314, 232, '#58a010', { align:'right' });
 }
 function drawFloorCard() {
   rect(0, 0, W, H, '#06020a');
   text('FLOOR ' + L.label, 160, 70, '#ffffff', { align:'center', scale:2, bands:CHROME });
   text(L.name, 160, 100, '#c8ff3c', { align:'center' });
-  text(L.tagline, 160, 118, '#6a6478', { align:'center' });
+  const lines = wrap(L.tagline, 38), ty = lines.length > 1 ? 115 : 118;
+  lines.forEach((ln, i) => text(ln, 160, ty + i * 11, '#6a6478', { align:'center' }));
   ctx.drawImage(HERO.run[(frame >> 3) % 6][0], 145, 140);
   rect(110, 181, 100, 1, '#4428bc');
   for (let i = 0; i < 3; i++) ctx.drawImage(HEART, 140 + i * 14, 192);
 }
 function drawPause() {
-  rect(70, 70, 180, 108, '#0a0410'); rect(70, 70, 180, 1, '#ffffff'); rect(70, 177, 180, 1, '#ffffff'); rect(70, 70, 1, 108, '#ffffff'); rect(249, 70, 1, 108, '#ffffff');
-  text('PAUSE', 160, 80, '#ffffff', { align:'center' });
-  [['A', 'Z', 'JUMP'], ['B', 'X', 'PUKE'], ['\u2191B', '\u2191X', 'LOB'], ['X', 'C', 'SNOT ROCKET'], ['Y', 'V', 'FART']].forEach(([b, k, v], i) => { text(b, 86, 98 + i * 14, '#ff88cc'); text(k, 108, 98 + i * 14, '#c8ff3c'); text(v, 134, 98 + i * 14, '#c8c4d4'); });
+  frameBox(64, 42, 192, 158, '#0a0410', '#ffffff');
+  text('PAUSE', 160, 50, '#ffffff', { align:'center' });
+  PAUSE_MENU.forEach((lbl, i) => {
+    const sel = i === pauseIdx;
+    if (sel) text('\u25BA', 84, 68 + i * 13, '#c8ff3c');
+    text(lbl, 98, 68 + i * 13, sel ? '#c8ff3c' : '#9b90ae');
+  });
+  rect(76, 110, 168, 1, '#3a2850');
+  PAUSE_KEYS.forEach(([b, k, v], i) => { text(b, 80, 118 + i * 14, '#ff88cc'); text(k, 102, 118 + i * 14, '#c8ff3c'); text(v, 128, 118 + i * 14, '#c8c4d4'); });
 }
 function drawTally() {
   rect(0, 0, W, H, '#06020a');
@@ -1350,9 +1497,9 @@ function drawTally() {
     } else {
       text('THE END', 160, 164, '#c8ff3c', { align:'center', bands:SLIME });
       text('THANKS FOR PLAYING', 160, 182, '#80c8ff', { align:'center' });
-      text('RECORDS FOUND: ' + (P.recordsFound || 0) + ' OF 5', 160, 196, '#ffd850', { align:'center' });
+      text('RECORDS FOUND: ' + recordsFound + ' OF 5', 160, 196, '#ffd850', { align:'center' });
     }
-    if ((frame >> 4) & 1) text('PRESS START', 160, 222, '#ffffff', { align:'center' });
+    if (tally >= clearBonus && ((frame >> 4) & 1)) text('PRESS START', 160, 222, '#ffffff', { align:'center' });
   }
   ctx.drawImage(HERO.idle[(frame >> 4) & 1][0], 270, 190);
 }
@@ -1370,24 +1517,24 @@ function render() {
   }
 }
 
-/* =========================================================
-   LOOP
-   ========================================================= */
-let last = 0, acc = 0, running = false;
+let last = 0, acc = 0;
 const STEP = 1000 / 60;
 function loop(ts) {
   if (!last) last = ts;
-  acc += Math.min(100, ts - last); last = ts;
+  acc += Math.max(0, Math.min(100, ts - last)); last = ts;
   let n = 0; while (acc >= STEP && n < 4) { update(); acc -= STEP; n++; }
   render(); requestAnimationFrame(loop);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') state = 'pause'; });
-function boot(data) {
-  if (running) return; running = true;
-  if (data && data.hiscore > hiscore) hiscore = data.hiscore;
-  setSound(AU.on); resetLevel(); requestAnimationFrame(loop);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (state === 'play') { state = 'pause'; pauseIdx = 0; for (const k of ACTS) frozenPress[k] = 0; }
+    auSuspend();
+  } else {
+    auResume(state === 'pause');
+  }
+});
+function boot() {
+  setSound(AU.on); resetLevel(false); syncFloorBadges(); requestAnimationFrame(loop);
 }
-try { window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => ({ hiscore })); } catch (e) {}
-const hot = window.claude && window.claude.hot;
-if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
-window.__HMVP = { tile:tileT, get demo() { return !!demo; }, startDemo, get tvs() { return tvs; }, get camLock() { return camLock; }, get doorOpen() { return doorOpen; }, get discs() { return discs; }, get notes() { return notes; }, update, render, kbd, goto(id) { loadLevel(id); startRun(); state = 'play'; stateT = 0; playSong(L.song); }, get L() { return L; }, get pickups() { return pickups; }, get gag() { return gag; }, get state() { return state; }, set state(v) { state = v; }, get P() { return P; }, get boss() { return boss; }, get enemies() { return enemies; }, get dazed() { return dazed; }, get score() { return score; }, get cam() { return cam; }, set cam(v) { cam = v; } };
+boot();
+window.__HMVP = { tile:tileT, get demo() { return !!demo; }, startDemo, get tvs() { return tvs; }, get camLock() { return camLock; }, get doorOpen() { return doorOpen; }, get discs() { return discs; }, get frisbees() { return frisbees; }, get notes() { return notes; }, get clouds() { return clouds; }, get recordsFound() { return recordsFound; }, get cpIndex() { return cpIndex; }, get pauseIdx() { return pauseIdx; }, get tcacheSize() { return tcache.size; }, update, render, kbd, goto(id, o = {}) { forcedPick = o.pick || null; if (o.seed !== undefined) { const f = forcedSeed; forcedSeed = o.seed; newSeed(); forcedSeed = f; } else newSeed(); loadLevel(id); forcedPick = null; startRun(); state = 'play'; stateT = 0; syncFloorBadges(); playSong(L.song); }, makeDemo, setDemo(on) { demo = on ? makeDemo() : null; }, damageBoss, get toys() { return toys; }, get blobs() { return blobs; }, get puddles() { return puddles; }, get hitStop() { return hitStop; }, get L() { return L; }, get pickups() { return pickups; }, get gag() { return gag; }, get state() { return state; }, set state(v) { state = v; }, get P() { return P; }, get boss() { return boss; }, get enemies() { return enemies; }, get dazed() { return dazed; }, get score() { return score; }, get cam() { return cam; }, set cam(v) { cam = v; } };

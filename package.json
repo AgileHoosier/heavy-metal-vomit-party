@@ -7,7 +7,11 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node build.mjs && node test/smoke.cjs",
-    "test:demo": "node build.mjs && node test/demo.cjs"
+    "test:demo": "node build.mjs && node test/demo.cjs",
+    "test:remix": "node build.mjs && node test/remix.cjs",
+    "test:regress": "node build.mjs && node test/regress.cjs",
+    "test:docs": "node test/docs.cjs",
+    "check": "npm run test:docs && npm test && npm run test:demo && npm run test:remix && npm run test:regress"
   },
   "devDependencies": {
     "@napi-rs/canvas": "0.1.65"

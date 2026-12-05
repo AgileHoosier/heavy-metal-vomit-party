@@ -1,32 +1,24 @@
-/* =========================================================
-   DEMO: an autopilot that plays every floor, intro to ending.
-   Starts after 20 seconds idle on the title screen (or with index.html#demo).
-   Any real button press returns to the title. Hearts and belly stay full,
-   and demo runs never touch the high score.
-   ========================================================= */
 let demo = null, demoHash = false;
 const DEMO_IDLE = 1200;
-try { demoHash = /^#?demo$/i.test(location.hash || ''); } catch (e) {}
+try { demoHash = (location.hash || '').replace(/^#/, '').split(/[&,]/).some(t => /^demo$/i.test(t)); } catch (e) {}
 
 function startDemo() {
-  auInit(); demo = makeDemo(); startFloor = 'b1';
-  loadLevel('b1'); startRun();
-  runScenes(INTRO, () => toFloorCard()); playSong('title');
+  auInit(); demo = makeDemo();
+  newSeed(); loadLevel('b1'); startRun();
+  runScenes(INTRO, () => toFloorCard());
 }
 function stopDemo() {
-  demo = null; stopSong(); loadLevel('b1'); resetLevel();
-  state = 'title'; stateT = 0;
+  demo = null; stopSong(); auResume(); loadLevel('b1'); resetLevel();
+  state = 'title'; stateT = 0; syncFloorBadges();
 }
 
 function makeDemo() {
   const k = {};
   const solid = t => isSolid(t);
   let f = 0, wait = 0, lastX = 0, still = 0, holdT = 0, jumpHold = 0, cool = 0, lastState = '';
-  const hasFloor = (tx, fromRow) => { for (let ty = fromRow; ty < ROWS; ty++) { const t = tileT(tx, ty); if (solid(t) || t === 3) return true; } return false; };
   const jump = (n = 16) => { if (jumpHold <= 0 && cool <= 0 && P.onGround) { jumpHold = n; cool = n + 2; } };
   const move = dir => { if (dir > 0) k.right = 1; else if (dir < 0) k.left = 1; };
 
-  // fire at the nearest enemy in the line of fire (lob at ghosts), else at a live TV ahead
   function shootAhead() {
     let best = null, bd = 1e9;
     for (const e of enemies) {
@@ -51,16 +43,14 @@ function makeDemo() {
     const ahead = P.x + P.w + 3, footRow = Math.floor((P.y + P.h - 1) / T), atx = Math.floor(ahead / T);
     const wall = solid(tileT(atx, footRow)) || solid(tileT(atx, footRow - 1));
     let pit = false;
-    for (const d of [4, 12]) if (!hasFloor(Math.floor((P.x + P.w + d) / T), footRow + 1)) pit = true;
-    // at a ledge the drop carries you forward, so look where you'd land
+    for (const d of [4, 12]) if (!hasFloorBelow(Math.floor((P.x + P.w + d) / T), footRow + 1)) pit = true;
     const t1 = tileT(Math.floor((P.x + P.w + 4) / T), footRow + 1);
-    if (!pit && !solid(t1) && t1 !== 3) for (let d = 12; d <= 64; d += 8) if (!hasFloor(Math.floor((P.x + P.w + d) / T), footRow + 1)) pit = true;
+    if (!pit && !solid(t1) && t1 !== 3) for (let d = 12; d <= 64; d += 8) if (!hasFloorBelow(Math.floor((P.x + P.w + d) / T), footRow + 1)) pit = true;
     if (P.onGround && pit) jump(18);
     else if (P.onGround && wall) { let h = 0; while (h < 5 && solid(tileT(atx, footRow - h))) h++; jump(h <= 1 ? 7 : h === 2 ? 11 : 18); }
     if ((k.right || k.left) && Math.abs(P.x - lastX) < 0.25) still++; else still = 0;
     if (still > 26 && P.onGround) { jump(18); still = 0; }
-    // falling over a gap: spend the fart double jump
-    const overGap = !hasFloor(Math.floor((P.x + 6) / T), footRow + 1) && !hasFloor(Math.floor((P.x + P.w + 4) / T), footRow + 1);
+    const overGap = !hasFloorBelow(Math.floor((P.x + 6) / T), footRow + 1) && !hasFloorBelow(Math.floor((P.x + P.w + 4) / T), footRow + 1);
     if (!P.onGround && P.vy > 0.5 && (overGap || wall) && !P.fartJumped) k.fart = 1;
   }
   function fightGround() {
@@ -74,9 +64,7 @@ function makeDemo() {
     if (threat || f % 70 === 0) jump(14);
   }
   function fightHeli() {
-    // climb the antenna platforms (the low one needs a fart double jump), then lob from the top
     const B = boss, lowPlat = ARENA_X + 4 * T + 24, highX = ARENA_X + 9 * T + 20, feet = P.y + P.h;
-    if (!P.onGround && P.vy > -0.8 && feet > 140 && !P.fartJumped) k.fart = 1;
     if (feet > 190) {
       if (shootAhead() < 60) { if (P.onGround && f % 50 === 0) jump(18); }
       else if (P.x < lowPlat - 6) k.right = 1; else if (P.x > lowPlat + 6) k.left = 1; else jump(18);
@@ -89,6 +77,7 @@ function makeDemo() {
     }
   }
   return function tick() {
+    if (hitStop > 0 && state === 'play') return k;
     f++; for (const a of ACTS) k[a] = 0;
     if (cool > 0) cool--;
     if (state !== lastState) { wait = 0; lastState = state; }
