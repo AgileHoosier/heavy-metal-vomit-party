@@ -1261,13 +1261,21 @@ const KEYMAP = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right'
   KeyZ:'jump', KeyK:'jump', Space:'jump', KeyX:'fire', KeyJ:'fire', KeyC:'snot', KeyI:'snot', KeyV:'fart', KeyL:'fart', Enter:'start', KeyP:'start', Escape:'start' };
 const keysDown = new Set();
 const syncKbd = a => { kbd[a] = 0; for (const c of keysDown) if (KEYMAP[c] === a) { kbd[a] = 1; break; } };
+const btnKey = e => e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter');
+const modKey = e => e.ctrlKey || e.metaKey || e.altKey;
+const releaseKeys = () => { keysDown.clear(); for (const a of ACTS) kbd[a] = 0; };
 addEventListener('keydown', e => {
-  if (e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
+  if (e.metaKey) { releaseKeys(); return; }
+  if (modKey(e) || btnKey(e)) return;
   if (e.code === 'KeyM') { if (e.repeat) return; auInit(); setSound(!AU.on); return; }
   const a = KEYMAP[e.code]; if (a) { e.preventDefault(); if (e.repeat && !keysDown.has(e.code)) return; keysDown.add(e.code); kbd[a] = 1; auInit(); }
 });
-addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a) { keysDown.delete(e.code); syncKbd(a); e.preventDefault(); } });
-addEventListener('blur', () => { keysDown.clear(); screenTouches.clear(); for (const a of ACTS) kbd[a] = touch[a] = 0; });
+addEventListener('keyup', e => {
+  if (e.code === 'MetaLeft' || e.code === 'MetaRight') { releaseKeys(); return; }
+  const a = KEYMAP[e.code];
+  if (a) { const was = keysDown.delete(e.code); syncKbd(a); if (was && !modKey(e) && !btnKey(e)) e.preventDefault(); }
+});
+addEventListener('blur', () => { releaseKeys(); screenTouches.clear(); for (const a of ACTS) touch[a] = 0; });
 function pollInput() {
   const gp = {};
   try {
@@ -1689,7 +1697,8 @@ function burst(x, y, n, colors, spd = 1.6, g = 0.15) {
   }
 }
 function staticPuff(x, y) { for (let i = 0; i < 18; i++) parts.push({ x:x + (Math.random() - 0.5) * 14, y:y + (Math.random() - 0.5) * 20, vx:(Math.random() - 0.5) * 0.6, vy:-0.3 - Math.random() * 0.6, life:20 + Math.random() * 20, c:Math.random() < 0.5 ? '#ffffff' : '#9aa0b8', g:0, sq:true }); }
-function nearestTV(x, maxD) { let best = null, bd = maxD; for (const t of tvs) { if (!t.on) continue; const d = Math.abs(t.x + 16 - x); if (d < bd) { bd = d; best = t; } } return best; }
+const tvActive = t => t.on && (!camLock || t.x + t.w > ARENA_X);
+function nearestTV(x, maxD) { let best = null, bd = maxD; for (const t of tvs) { if (!tvActive(t)) continue; const d = Math.abs(t.x + 16 - x); if (d < bd) { bd = d; best = t; } } return best; }
 function hurt(srcX, bite) {
   if (P.inv > 0 || state !== 'play') return;
   P.hearts--; sfx(bite ? 'bite' : 'hurt'); shake = 6;
@@ -1739,11 +1748,13 @@ function update() {
       if (stateT === 40) respawn();
       if (stateT > 70) { state = 'play'; stateT = 0; playSong(camLock ? L.bossSong || 'boss' : L.song); }
       break;
-    case 'dying':
+    case 'dying': {
       P.vy += 0.22; P.y += P.vy; updateParts();
       if (stateT === 60) playSong('over');
-      if (stateT > 150) { saveHi(); runScenes(GAMEOVER, () => { score = cpIndex > 0 ? cpScore : floorScore; resetLevel(cpIndex > 0); toFloorCard(); }); }
+      const overDone = !AU.on || !AU.ctx || AU.ctx.state !== 'running' || AU.paused || AU.song !== SONGS.over || AU.step >= 21;
+      if ((stateT > 150 && overDone) || stateT > 290) { saveHi(); runScenes(GAMEOVER, () => { score = cpIndex > 0 ? cpScore : floorScore; resetLevel(cpIndex > 0); toFloorCard(); }); }
       break;
+    }
     case 'tally':
       updateParts();
       if (stateT > 40 && tally < clearBonus) {
@@ -1804,8 +1815,10 @@ function updatePlay() {
   if (L.wind) updateWeather();
   if (!camLock && P.x > LOCK_X) {
     camLock = true; smite = null; wind = 0; boss.state = 'intro'; boss.t = 0; playSong(L.bossSong || 'boss');
-    enemies = enemies.filter(e => e.x > ARENA_X - 40);
-    dazed = dazed.filter(d => d.x > ARENA_X - 40);
+    enemies = enemies.filter(e => e.x >= ARENA_X);
+    dazed = dazed.filter(d => d.x >= ARENA_X);
+    for (const d of dazed) if (d.tv && !tvActive(d.tv)) { d.tv = null; d.zap = 0; d.t = 0; d.face = P.x < d.x ? 1 : -1; }
+    beams = beams.filter(b => !b.tv || tvActive(b.tv));
   }
   if (camLock) { cam += (ARENA_X - cam) * 0.1; if (Math.abs(cam - ARENA_X) < 0.5) cam = ARENA_X; }
   else { cam += ((P.x - 140 + P.face * 24) - cam) * 0.12; cam = Math.max(0, Math.min(cam, COLS * T - W)); }
@@ -1828,7 +1841,7 @@ function updatePlay() {
   updatePickups(); updateTrash(); updateTVs(); updateParts();
   for (const p of puddles) p.life--; puddles = puddles.filter(p => p.life > 0);
   updateToys(); if (comboT > 0 && --comboT === 0) combo = 0;
-  for (const b of beams) b.life--; beams = beams.filter(b => b.life > 0 && (!b.tv || b.tv.on));
+  for (const b of beams) b.life--; beams = beams.filter(b => b.life > 0 && (!b.tv || tvActive(b.tv)));
   if (gag.t > 0) gag.t--;
   if (doorOpen && P.x + P.w > DOOR_X + 14 && P.onGround) {
     clearBonus = P.hearts * 1000 + 2000 + (P.record ? 3000 : 0) + tvs.filter(t => !t.on).length * 500;
@@ -2011,7 +2024,7 @@ function updateMosher(e) {
 function updateSheet(e) {
   e.mt++;
   const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
-  if (e.stun > 0) { e.stun--; e.vx *= 0.85; e.vy = (e.by - e.y) * 0.05; if (e.mode === 'swoop') { e.mode = 'walk'; e.cd = 80; } }
+  if (e.stun > 0) { e.stun--; e.vx *= 0.85; e.vy = (e.by - e.y) * 0.05; if (e.mode === 'swoop' || e.mode === 'warn') { e.mode = 'walk'; e.cd = 80; } }
   else if (e.mode === 'warn') {
     e.vx *= 0.85; e.vy = (e.by - 6 - e.y) * 0.1;
     if (e.mt > 30) { e.mode = 'swoop'; e.mt = 0; e.ty = Math.min(GROUND - e.h, P.y + 8); sfx('whip'); }
@@ -2088,7 +2101,7 @@ function updatePusher(e) {
 function updateDazed() {
   for (const d of dazed) {
     d.t++;
-    if (d.tv && !d.tv.on) { d.tv = null; d.zap = 0; d.t = 0; d.face = P.x < d.x ? 1 : -1; }
+    if (d.tv && !tvActive(d.tv)) { d.tv = null; d.zap = 0; d.t = 0; d.face = P.x < d.x ? 1 : -1; }
     if (d.tv) {
       const tx = d.tv.x + 16 - 6;
       d.face = tx > d.x ? 1 : -1;
@@ -2103,7 +2116,8 @@ function updateDazed() {
       }
     } else d.vx = d.face * 0.55;
     moveBody(d);
-    if (d.hitWall) d.face = -d.face;
+    if (camLock && d.x < ARENA_X + 2) { d.x = ARENA_X + 2; d.vx = Math.max(0, d.vx); d.hitWall = -1; }
+    if (d.hitWall) d.face = -d.hitWall;
     d.anim += Math.abs(d.vx) * 0.09;
     if ((!d.tv && d.t > 150) || d.y > H + 20) d.gone = true;
   }
@@ -3281,13 +3295,13 @@ function drawProps(cx) {
       case 'bunk':
         for (const ox of [0, 92]) { rect(x + ox, GROUND - 92, 4, 92, '#a86a30'); rect(x + ox, GROUND - 92, 4, 1, '#d89a58'); }
         for (let i = 0; i < 5; i++) rect(x + 96, GROUND - 16 - i * 14, 8, 2, '#a86a30'); rect(x + 96, GROUND - 80, 2, 80, '#a86a30'); rect(x + 102, GROUND - 80, 2, 80, '#a86a30');
-        rect(x + 6, GROUND - 46, 16, 6, '#ffffff'); rect(x + 6, GROUND - 94, 16, 6, '#ffffff'); break;
+        rect(x + 6, GROUND - 38, 16, 6, '#ffffff'); rect(x + 6, GROUND - 86, 16, 6, '#ffffff'); break;
       case 'teddy':
         disc(x + 8, GROUND - 8, 7, '#a8703c'); disc(x + 8, GROUND - 20, 6, '#a8703c'); disc(x + 3, GROUND - 25, 2, '#a8703c'); disc(x + 13, GROUND - 25, 2, '#a8703c');
         rect(x + 6, GROUND - 21, 1, 1, '#141018'); rect(x + 10, GROUND - 21, 1, 1, '#141018'); disc(x + 8, GROUND - 17, 2, '#e8c890'); rect(x + 4, GROUND - 13, 9, 2, '#e02838'); break;
       case 'tank':
-        rect(x, GROUND - 46, 30, 16, '#f4f4fa'); rect(x, GROUND - 46, 30, 2, '#ffffff'); rect(x + 26, GROUND - 46, 4, 16, '#c8c8d8'); rect(x + 4, GROUND - 42, 5, 2, '#c8c4d4');
-        rect(x + 2, GROUND - 52, 26, 6, '#f8f4e4'); text('P.U.R.E.', x + 15, GROUND - 52, '#3048c0', { align:'center' }); break;
+        rect(x, GROUND - 32, 30, 16, '#f4f4fa'); rect(x, GROUND - 32, 30, 2, '#ffffff'); rect(x + 26, GROUND - 32, 4, 16, '#c8c8d8'); rect(x + 4, GROUND - 28, 5, 2, '#c8c4d4');
+        rect(x + 2, GROUND - 38, 26, 6, '#f8f4e4'); text('P.U.R.E.', x + 15, GROUND - 38, '#3048c0', { align:'center' }); break;
       case 'towels':
         rect(x, GROUND - 90, 40, 2, '#c8c4d4'); rect(x + 4, GROUND - 88, 14, 26, '#ff88b8'); rect(x + 20, GROUND - 88, 14, 22, '#80d8d0'); rect(x + 4, GROUND - 66, 14, 2, '#e05888'); break;
       case 'lavalamp': {
@@ -3302,10 +3316,10 @@ function drawProps(cx) {
         rect(x + 10, GROUND - 40, 4, 14, '#c8a040'); ctx.fillStyle = '#f0d890'; ctx.beginPath(); ctx.moveTo(x + 2, GROUND - 40); ctx.lineTo(x + 22, GROUND - 40); ctx.lineTo(x + 18, GROUND - 52); ctx.lineTo(x + 6, GROUND - 52); ctx.fill();
         light(x + 12, GROUND - 40, 50, '#ffe0a0', 0.28); break;
       case 'sink':
-        rect(x, GROUND - 52, 4, 10, '#c8c4d4'); rect(x, GROUND - 52, 14, 3, '#c8c4d4');
-        for (let i = 0; i < 4; i++) { const sy = GROUND - 60 - ((frame * 0.4 + i * 9) % 36); rect(x + 4 + Math.sin(sy * 0.2 + i) * 3, sy, 3, 3, '#7a7486'); }
-        rect(x - 4, GROUND - 40, 8, 4, '#1a1420'); rect(x + 2, GROUND - 42, 6, 3, '#1a1420'); rect(x + 6, GROUND - 40, 1, 1, '#ff5020');
-        light(x + 4, GROUND - 40, 14, '#ff5020', 0.3); break;
+        rect(x, GROUND - 46, 4, 14, '#c8c4d4'); rect(x, GROUND - 46, 14, 3, '#c8c4d4');
+        for (let i = 0; i < 4; i++) { const sy = GROUND - 54 - ((frame * 0.4 + i * 9) % 36); rect(x + 4 + Math.sin(sy * 0.2 + i) * 3, sy, 3, 3, '#7a7486'); }
+        rect(x - 4, GROUND - 36, 8, 4, '#1a1420'); rect(x + 2, GROUND - 38, 6, 3, '#1a1420'); rect(x + 6, GROUND - 36, 1, 1, '#ff5020');
+        light(x + 4, GROUND - 36, 14, '#ff5020', 0.3); break;
       case 'stove':
         rect(x, GROUND - 34, 34, 34, '#e8e4f0'); rect(x, GROUND - 34, 34, 2, '#ffffff'); rect(x + 4, GROUND - 26, 26, 18, '#1a1420'); rect(x + 6, GROUND - 24, 22, 1, '#3a3446');
         rect(x, GROUND - 40, 34, 6, '#c8c4d4'); for (let i = 0; i < 4; i++) rect(x + 4 + i * 8, GROUND - 38, 3, 2, '#141018');

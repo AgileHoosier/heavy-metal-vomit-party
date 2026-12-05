@@ -117,6 +117,8 @@ test/
   smoke.cjs     Plays all five floors, every boss and the ending
   demo.cjs      Lets the demo autopilot play the whole game
   remix.cjs     Checks slot rules and fairness fixes, then runs the autopilot across many seeds
+  regress.cjs   One regression test per fixed bug, named by its ID (R1, R2...)
+  docs.cjs      Fails when this README drifts from the key bindings, npm scripts or file layout
 ```
 
 ### Develop
@@ -129,9 +131,12 @@ npm run build         # rebuild index.html after editing anything in src/
 npm test              # build, then play all five floors, every boss and the ending headless
 npm run test:demo     # let the demo autopilot play the whole game headless
 npm run test:remix    # slot rules, playability regressions, and the autopilot on every floor across 12 seeds
+npm run test:regress  # one test per fixed bug
+npm run test:docs     # check this README against the code
+npm run check         # all of the above
 ```
 
-To narrow the remix run, pass a comma-separated list of floors and a seed count, for example `node test/remix.cjs rf,f2 5`.
+To narrow the remix run, pass a comma-separated list of floors and a seed count, for example `node test/remix.cjs rf,f2 5`. To run only some regression tests, pass their IDs: `node test/regress.cjs R20 R5`.
 
 To add a floor, add an entry to `LEVELS` in `src/game.js` with its map, remix slots, spawns, pickups, TVs, checkpoints and boss. Then add its wall decor and end-of-floor broadcast in `src/render.js`.
 

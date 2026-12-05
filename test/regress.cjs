@@ -1,4 +1,4 @@
-// Regression tests for the red-team findings in FINDINGS.md. Each test is named after its finding ID.
+// Regression tests for fixed bugs. Each test is named after its finding ID.
 // Run against another build with: HMVP_HTML=/path/to/index.html node test/regress.cjs
 const assert = require('assert');
 
@@ -74,8 +74,8 @@ const tests = {
     assert.strictEqual(peek('touch.jump'), 0, 'touch.jump stuck at 1');
   },
 
-  'R4 SOUND and CRT buttons hand focus back to the game screen'() {
-    for (const id of ['snd', 'crt']) {
+  'R4 SOUND, CRT and FULLSCREEN buttons hand focus back to the game screen (CR3)'() {
+    for (const id of ['snd', 'crt', 'fs']) {
       const before = els.screen.focusCount;
       events.el(id, 'click'); events.el(id, 'click');
       assert.ok(els.screen.focusCount > before, `#${id} click left focus on the button`);
@@ -337,6 +337,159 @@ const tests = {
     }
     assert.ok(alive >= 100, `rescued guest vanished after ${alive} frames`);
     assert.ok(lines > 0, 'rescued guest never showed a dazed line');
+  },
+
+  'R23 offscreen pre-arena TVs cannot re-turn purged guests into the locked boss arena (2F and B1)'() {
+    for (const [id, ti] of [['f2', 4], ['b1', 3]]) {
+      G.goto(id, { seed:1, pick:id === 'f2' ? [0, 0, 0, 0] : [0, 0, 0] });
+      peek(`spawns.forEach(s => s.done = true); enemies = [makeEnemy('pusher', ARENA_X + 20)]; P.x = LOCK_X + 4; P.y = ${GROUND} - 32; cam = ARENA_X;`);
+      step();
+      assert.strictEqual(G.camLock, true, `${id}: setup: arena locked`);
+      const AX = peek('ARENA_X'), tv = G.tvs[ti];
+      assert.ok(tv.on && tv.x + tv.w <= AX, `${id}: setup: TV #${ti} is on and left of the arena`);
+      peek('killEnemy(enemies[0]);');
+      let bound = false, out = false, back = false;
+      for (let i = 0; i < 280; i++) {
+        peek('P.inv = 100; boss.state = "wait";'); step();
+        if (G.dazed.some(d => d.tv && d.tv.x + d.tv.w <= AX)) bound = true;
+        if (G.dazed.some(d => d.x < AX)) out = true;
+        if (G.enemies.some(e => !e.gone)) back = true;
+      }
+      assert.deepStrictEqual({ bound, out, back }, { bound:false, out:false, back:false }, `${id}: offscreen TV claimed or re-turned an in-arena guest`);
+      assert.strictEqual(tv.on, true, `${id}: offscreen TV must stay on (clear bonus / checkpoint TV state unchanged)`);
+    }
+    // pre-lock behaviour is untouched: an onscreen TV still claims a nearby purged guest
+    G.goto('b1', { seed:1, pick:[0, 0, 0] });
+    const tv = G.tvs.find(t => t.on);
+    peek(`spawns.forEach(s => s.done = true); enemies = [makeEnemy('pusher', ${tv.x + 40})]; P.x = ${tv.x - 60}; cam = ${Math.max(0, tv.x - 140)};`);
+    peek('killEnemy(enemies[0]);');
+    for (let i = 0; i < 6; i++) { G.P.inv = 999; step(); }
+    assert.ok(G.dazed.some(d => d.tv === tv), 'pre-lock: purged guest near a live TV should still be claimed');
+  },
+
+  'R24 Ctrl/Cmd/Alt shortcuts are left to the browser and never drive the game'() {
+    G.goto('b1', { seed:1, pick:[0, 0, 0] }); G.update();
+    for (const mod of ['ctrlKey', 'metaKey', 'altKey']) {
+      for (const k in G.kbd) G.kbd[k] = 0;
+      const prevented = [];
+      const pd = code => () => prevented.push(code);
+      const snd = peek('AU.on'), st = G.state;
+      events.window('keydown', { code:'KeyP', [mod]:true, preventDefault:pd('P') }); G.update();
+      events.window('keydown', { code:'KeyD', [mod]:true, preventDefault:pd('D') });
+      events.window('keydown', { code:'KeyM', [mod]:true, preventDefault:pd('M') });
+      assert.deepStrictEqual(prevented, [], `${mod}: shortcut keydown was preventDefault()ed`);
+      assert.strictEqual(G.state, st, `${mod}+P changed game state to ${G.state}`);
+      assert.strictEqual(G.kbd.right, 0, `${mod}+D set kbd.right`);
+      assert.strictEqual(peek('AU.on'), snd, `${mod}+M toggled sound`);
+      assert.strictEqual(peek('keysDown.size'), 0, `${mod}: a key was recorded as held`);
+    }
+    // a game key held before the modifier still releases while the modifier is down
+    events.window('keydown', { code:'ArrowRight' });
+    assert.strictEqual(G.kbd.right, 1, 'setup: right held');
+    events.window('keyup', { code:'ArrowRight', ctrlKey:true });
+    assert.strictEqual(G.kbd.right, 0, 'releasing a held key under Ctrl left it stuck');
+    // Shift is not a shortcut modifier: game keys still work
+    events.window('keydown', { code:'KeyZ', shiftKey:true });
+    assert.strictEqual(G.kbd.jump, 1, 'Shift+Z should still jump');
+    events.window('keyup', { code:'KeyZ', shiftKey:true });
+  },
+
+  'R25 Space/Enter on a focused toolbar button keep their default activation'() {
+    G.goto('b1', { seed:1, pick:[0, 0, 0] }); step();
+    const btn = { tagName:'BUTTON' };
+    for (const code of ['Space', 'Enter']) {
+      let down = false, up = false;
+      events.window('keydown', { code, target:btn, preventDefault() { down = true; } });
+      events.window('keyup', { code, target:btn, preventDefault() { up = true; } });
+      assert.deepStrictEqual({ down, up }, { down:false, up:false }, `${code} on a BUTTON was preventDefault()ed`);
+    }
+    // Space held on the game screen, released after focus moved to a button: still releases, still not prevented
+    let up = false;
+    events.window('keydown', { code:'Space', target:els.screen });
+    assert.strictEqual(G.kbd.jump, 1, 'setup: Space on screen jumps');
+    events.window('keyup', { code:'Space', target:btn, preventDefault() { up = true; } });
+    assert.strictEqual(G.kbd.jump, 0, 'held Space not released');
+    assert.strictEqual(up, false, 'Space keyup on a BUTTON was preventDefault()ed');
+    // on the game screen, Space is still claimed by the game
+    let sup = false;
+    events.window('keydown', { code:'Space', target:els.screen }); events.window('keyup', { code:'Space', target:els.screen, preventDefault() { sup = true; } });
+    assert.strictEqual(sup, true, 'Space keyup on the game screen should still be prevented');
+  },
+
+  'R26 game-over jingle reaches its guitar resolution before GAMEOVER, without stalling muted deaths'() {
+    peek('auInit()');
+    const run = (muted) => {
+      audio.ctx.state = 'running'; audio.ctx.currentTime = 0; peek(`AU.paused = false; AU.song = null; setSound(${!muted});`);
+      G.goto('b1', { seed:1, pick:[0, 0, 0] }); peek('die()');
+      let maxStep = -1, f;
+      for (f = 1; f <= 400 && G.state !== 'scene'; f++) {
+        step(); audio.ctx.currentTime += 1 / 60;
+        if (peek('AU.song === SONGS.over')) { peek('sched()'); maxStep = Math.max(maxStep, peek('AU.step')); }
+      }
+      return { f, maxStep };
+    };
+    try {
+      const on = run(false);
+      assert.ok(on.maxStep >= 20, `over jingle cut off at step ${on.maxStep} (guitar chord is steps 12-19)`);
+      assert.ok(on.f <= 300, `dying lasted ${on.f} frames with sound on`);
+      const off = run(true);
+      assert.ok(off.f <= 160, `muted death waited ${off.f} frames for silent music`);
+      audio.ctx.state = 'suspended';
+      G.goto('b1', { seed:1, pick:[0, 0, 0] }); peek('die()');
+      let f = 0; while (G.state !== 'scene' && f < 400) { step(); f++; }
+      assert.ok(f <= 160, `suspended-audio death waited ${f} frames`);
+    } finally { audio.ctx.state = 'running'; peek('setSound(true); AU.song = null;'); }
+  },
+
+  'R27 tank, bunk pillows and kitchen sink sit flush on their tiles'() {
+    const rects = (id, pick, cx) => {
+      G.goto(id, { seed:1, pick }); G.cam = cx; peek('P.x = cam; P.y = 176;');
+      return drawn(() => peek(`drawProps(${cx})`), 'rect').map(([x, y, w, h, c]) => ({ x, y, w, h, c }));
+    };
+    const tank = rects('f2', [0, 0, 0, 0], 1700).filter(r => r.x >= 120 && r.x <= 155 && r.y >= 150 && r.y <= 208);
+    assert.strictEqual(Math.max(...tank.map(r => r.y + r.h)), 12 * T, 'toilet tank bottom must meet the bowl top');
+    const pillows = rects('f2', [0, 0, 0, 0], 850).filter(r => r.c === '#ffffff' && r.w === 16 && r.h === 6).map(r => r.y + r.h).sort((a, b) => a - b);
+    assert.deepStrictEqual(pillows, [8 * T, 11 * T], 'bunk pillows must rest on the row-8 and row-11 shelves');
+    const sink = rects('f1', [0, 0, 0], 320).filter(r => r.x >= 60 && r.x <= 90 && r.y >= 150 && r.y <= 180);
+    assert.strictEqual(Math.max(...sink.map(r => r.y + r.h)), 11 * T, 'sink faucet/dish must sit on the counter top');
+    assert.ok(sink.filter(r => r.c === '#c8c4d4' && r.w === 4).every(r => r.y + r.h === 11 * T), 'faucet stem must reach the counter');
+  },
+
+  'CR2 held Enter/Space repeat after a toolbar button click does not trigger game input'() {
+    G.goto('b1', { seed:1, pick:[0, 0, 0] }); G.update();
+    const btn = { tagName:'BUTTON' };
+    events.window('keydown', { code:'Enter', target:btn });
+    events.el('snd', 'click');
+    events.window('keydown', { code:'Enter', target:els.screen, repeat:true });
+    G.update();
+    assert.strictEqual(G.state, 'play', 'repeated Enter after toolbar click paused the game');
+    assert.strictEqual(G.kbd.start, 0, 'repeated Enter stuck kbd.start');
+    events.window('keyup', { code:'Enter', target:els.screen });
+    events.window('keydown', { code:'Enter', target:els.screen });
+    G.update();
+    assert.strictEqual(G.state, 'pause', 'fresh Enter after release should still pause');
+    events.window('keyup', { code:'Enter', target:els.screen });
+  },
+
+  'CR5 a bedsheet ghost stunned mid-warning does not swoop the moment the stun ends'() {
+    G.goto('f2', { seed:1, pick:[0, 0, 0, 0] }); G.update();
+    const e = peek("makeEnemy('sheet', G.P.x + 80)");
+    G.enemies.length = 0; G.enemies.push(e);
+    e.mode = 'warn'; e.mt = 20; e.stun = 30; e.cd = 0;
+    for (let i = 0; i < 31; i++) { G.P.inv = 999; peek('updateSheet')(e); }
+    assert.notStrictEqual(e.mode, 'swoop', 'ghost swooped straight out of the stun with no fresh warning');
+    assert.strictEqual(e.mode, 'walk', 'a stun during the warning should cancel it');
+  },
+
+  'CR6 Cmd chords on macOS cannot leave a movement key stuck down'() {
+    G.goto('b1', { seed:1, pick:[0, 0, 0] }); G.update();
+    events.window('keydown', { code:'ArrowRight', target:els.screen });
+    assert.strictEqual(G.kbd.right, 1);
+    events.window('keydown', { code:'MetaLeft', metaKey:true, target:els.screen });
+    // macOS drops the ArrowRight keyup while Cmd is held
+    events.window('keyup', { code:'MetaLeft', target:els.screen });
+    assert.strictEqual(G.kbd.right, 0, 'kbd.right stuck after a Cmd chord');
+    assert.strictEqual(peek('keysDown.size'), 0, 'a key stayed recorded as held');
   },
 };
 

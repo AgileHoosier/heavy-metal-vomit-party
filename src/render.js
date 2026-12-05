@@ -503,13 +503,13 @@ function drawProps(cx) {
       case 'bunk':
         for (const ox of [0, 92]) { rect(x + ox, GROUND - 92, 4, 92, '#a86a30'); rect(x + ox, GROUND - 92, 4, 1, '#d89a58'); }
         for (let i = 0; i < 5; i++) rect(x + 96, GROUND - 16 - i * 14, 8, 2, '#a86a30'); rect(x + 96, GROUND - 80, 2, 80, '#a86a30'); rect(x + 102, GROUND - 80, 2, 80, '#a86a30');
-        rect(x + 6, GROUND - 46, 16, 6, '#ffffff'); rect(x + 6, GROUND - 94, 16, 6, '#ffffff'); break;
+        rect(x + 6, GROUND - 38, 16, 6, '#ffffff'); rect(x + 6, GROUND - 86, 16, 6, '#ffffff'); break;
       case 'teddy':
         disc(x + 8, GROUND - 8, 7, '#a8703c'); disc(x + 8, GROUND - 20, 6, '#a8703c'); disc(x + 3, GROUND - 25, 2, '#a8703c'); disc(x + 13, GROUND - 25, 2, '#a8703c');
         rect(x + 6, GROUND - 21, 1, 1, '#141018'); rect(x + 10, GROUND - 21, 1, 1, '#141018'); disc(x + 8, GROUND - 17, 2, '#e8c890'); rect(x + 4, GROUND - 13, 9, 2, '#e02838'); break;
       case 'tank':
-        rect(x, GROUND - 46, 30, 16, '#f4f4fa'); rect(x, GROUND - 46, 30, 2, '#ffffff'); rect(x + 26, GROUND - 46, 4, 16, '#c8c8d8'); rect(x + 4, GROUND - 42, 5, 2, '#c8c4d4');
-        rect(x + 2, GROUND - 52, 26, 6, '#f8f4e4'); text('P.U.R.E.', x + 15, GROUND - 52, '#3048c0', { align:'center' }); break;
+        rect(x, GROUND - 32, 30, 16, '#f4f4fa'); rect(x, GROUND - 32, 30, 2, '#ffffff'); rect(x + 26, GROUND - 32, 4, 16, '#c8c8d8'); rect(x + 4, GROUND - 28, 5, 2, '#c8c4d4');
+        rect(x + 2, GROUND - 38, 26, 6, '#f8f4e4'); text('P.U.R.E.', x + 15, GROUND - 38, '#3048c0', { align:'center' }); break;
       case 'towels':
         rect(x, GROUND - 90, 40, 2, '#c8c4d4'); rect(x + 4, GROUND - 88, 14, 26, '#ff88b8'); rect(x + 20, GROUND - 88, 14, 22, '#80d8d0'); rect(x + 4, GROUND - 66, 14, 2, '#e05888'); break;
       case 'lavalamp': {
@@ -524,10 +524,10 @@ function drawProps(cx) {
         rect(x + 10, GROUND - 40, 4, 14, '#c8a040'); ctx.fillStyle = '#f0d890'; ctx.beginPath(); ctx.moveTo(x + 2, GROUND - 40); ctx.lineTo(x + 22, GROUND - 40); ctx.lineTo(x + 18, GROUND - 52); ctx.lineTo(x + 6, GROUND - 52); ctx.fill();
         light(x + 12, GROUND - 40, 50, '#ffe0a0', 0.28); break;
       case 'sink':
-        rect(x, GROUND - 52, 4, 10, '#c8c4d4'); rect(x, GROUND - 52, 14, 3, '#c8c4d4');
-        for (let i = 0; i < 4; i++) { const sy = GROUND - 60 - ((frame * 0.4 + i * 9) % 36); rect(x + 4 + Math.sin(sy * 0.2 + i) * 3, sy, 3, 3, '#7a7486'); }
-        rect(x - 4, GROUND - 40, 8, 4, '#1a1420'); rect(x + 2, GROUND - 42, 6, 3, '#1a1420'); rect(x + 6, GROUND - 40, 1, 1, '#ff5020');
-        light(x + 4, GROUND - 40, 14, '#ff5020', 0.3); break;
+        rect(x, GROUND - 46, 4, 14, '#c8c4d4'); rect(x, GROUND - 46, 14, 3, '#c8c4d4');
+        for (let i = 0; i < 4; i++) { const sy = GROUND - 54 - ((frame * 0.4 + i * 9) % 36); rect(x + 4 + Math.sin(sy * 0.2 + i) * 3, sy, 3, 3, '#7a7486'); }
+        rect(x - 4, GROUND - 36, 8, 4, '#1a1420'); rect(x + 2, GROUND - 38, 6, 3, '#1a1420'); rect(x + 6, GROUND - 36, 1, 1, '#ff5020');
+        light(x + 4, GROUND - 36, 14, '#ff5020', 0.3); break;
       case 'stove':
         rect(x, GROUND - 34, 34, 34, '#e8e4f0'); rect(x, GROUND - 34, 34, 2, '#ffffff'); rect(x + 4, GROUND - 26, 26, 18, '#1a1420'); rect(x + 6, GROUND - 24, 22, 1, '#3a3446');
         rect(x, GROUND - 40, 34, 6, '#c8c4d4'); for (let i = 0; i < 4; i++) rect(x + 4 + i * 8, GROUND - 38, 3, 2, '#141018');

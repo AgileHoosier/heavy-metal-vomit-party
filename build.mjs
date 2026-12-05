@@ -1,5 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 const src = f => readFileSync(new URL(`./src/${f}`, import.meta.url), 'utf8');
 const js = ['art.js', 'audio.js', 'game.js', 'demo.js', 'render.js'].map(src).join('\n');
-writeFileSync(new URL('./index.html', import.meta.url), src('shell.html').replace('/*__SCRIPT__*/', () => js));
-console.log('Built index.html');
+const out = process.argv[2] ? resolve(process.argv[2]) : new URL('./index.html', import.meta.url);
+writeFileSync(out, src('shell.html').replace('/*__SCRIPT__*/', () => js));
+if (!process.argv[2]) console.log('Built index.html');
