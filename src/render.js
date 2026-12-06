@@ -21,21 +21,21 @@ function cachedShuffle(arr, salt) {
 const lights = [];
 const pair_SNOT = pair(SNOT);
 const light = (x, y, r, c, a = 0.22) => {
-  if (x + r < 0 || x - r > W || y + r < 0 || y - r > H) return;
+  if (x + r < -4 || x - r > W + 4 || y + r < -4 || y - r > H + 4) return;
   lights.push({ x, y, r, c, a });
 };
 
 const [LM, lmx] = canvasOf(W, H);
-function drawLighting(dark = 0.6) {
+function drawLighting(dark = 0.6, ox = 0, oy = 0) {
   lmx.globalCompositeOperation = 'source-over';
   lmx.clearRect(0, 0, W, H);
   lmx.fillStyle = `rgba(14,4,28,${dark})`; lmx.fillRect(0, 0, W, H);
   lmx.globalCompositeOperation = 'destination-out';
   lmx.fillStyle = 'rgba(0,0,0,0.24)';
-  for (const L of lights) for (let k = 4; k >= 1; k--) { lmx.beginPath(); lmx.arc(L.x, L.y, L.r * k / 4, 0, TAU); lmx.fill(); }
+  for (const L of lights) for (let k = 4; k >= 1; k--) { lmx.beginPath(); lmx.arc(L.x + ox, L.y + oy, L.r * k / 4, 0, TAU); lmx.fill(); }
   ctx.drawImage(LM, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
-  for (const L of lights) if (L.c) { ctx.globalAlpha = L.a * 0.16; ctx.fillStyle = L.c; for (let k = 3; k >= 1; k--) { ctx.beginPath(); ctx.arc(L.x, L.y, L.r * k / 3 * 0.8, 0, TAU); ctx.fill(); } }
+  for (const L of lights) if (L.c) { ctx.globalAlpha = L.a * 0.16; ctx.fillStyle = L.c; for (let k = 3; k >= 1; k--) { ctx.beginPath(); ctx.arc(L.x + ox, L.y + oy, L.r * k / 3 * 0.8, 0, TAU); ctx.fill(); } }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
@@ -134,7 +134,7 @@ function drawHouseWall(cx) {
   }
   for (const d of cfg.decor) {
     const x = Math.round(d.x - cx);
-    if (x < -240 || x > W + 240) continue;
+    if (x + (d.w || 240) < -40 || x > W + 240) continue;
     switch (d.t) {
       case 'cabinets':
         rect(x, HUD + 9, d.w, 40, '#9a6a3a'); rect(x, HUD + 48, d.w, 2, '#5a3418');
@@ -201,9 +201,9 @@ function drawHouseWall(cx) {
         d.items.forEach((w, i) => { text(w, x + 14, 84 + i * 11, '#3a3020'); rect(x + 5, 85 + i * 11, 5, 5, '#3a3020'); rect(x + 6, 86 + i * 11, 3, 3, '#f8f4e4'); });
         break;
       case 'boyband':
-        rect(x, 62, 60, 70, '#40c0ff'); rect(x + 2, 64, 56, 66, '#ffe0f0');
-        for (let i = 0; i < 4; i++) { const bx = x + 8 + i * 13; disc(bx + 2, 84, 4, '#f0c8a0'); rect(bx - 2, 78, 9, 4, ['#3a2010', '#e8c060', '#3a2010', '#8a5428'][i]); rect(bx - 2, 90, 9, 18, PENNANT_C[i]); }
-        text('THE GOOD', x + 30, 112, '#c02848', { align:'center' }); text('BOYS', x + 30, 121, '#c02848', { align:'center' }); break;
+        rect(x, 62, 70, 70, '#40c0ff'); rect(x + 2, 64, 66, 66, '#ffe0f0');
+        for (let i = 0; i < 4; i++) { const bx = x + 13 + i * 13; disc(bx + 2, 84, 4, '#f0c8a0'); rect(bx - 2, 78, 9, 4, ['#3a2010', '#e8c060', '#3a2010', '#8a5428'][i]); rect(bx - 2, 90, 9, 18, PENNANT_C[i]); }
+        text('THE GOOD', x + 35, 112, '#c02848', { align:'center' }); text('BOYS', x + 35, 121, '#c02848', { align:'center' }); break;
       case 'mirror':
         rect(x, 70, 56, 50, '#c8c4d4'); rect(x + 3, 73, 50, 44, '#90b0c8'); rect(x + 6, 76, 10, 2, '#ffffff'); rect(x + 6, 80, 4, 2, '#ffffff');
         { const m = cachedShuffle(MIRRORS, 3)[d.x < 1800 ? 0 : 1]; text(m[0], x + 28, 86, '#e02838', { align:'center' }); text(m[1], x + 28, 98, '#e02838', { align:'center' }); }
@@ -233,7 +233,7 @@ function drawHouseWall(cx) {
     }
   }
   for (const fx of cfg.fixtures) {
-    const x = fx - cx; if (x < -80 || x > W + 80) continue;
+    const x = fx - cx; if (x < -100 || x > W + 100) continue;
     if (cfg.bulbs) {
       const dead = DARK.some(([a, b]) => fx >= a * T - 60 && fx <= b * T + 60);
       const sw = Math.round(Math.sin(frame * 0.03 + fx) * 2), on = !dead && ((fx % 7 !== 3) || vhash((frame >> 1) + fx * 17) > 0.08);
@@ -267,7 +267,7 @@ function drawRoofSky(cx) {
   }
   ctx.globalAlpha = 0.72;
   for (let i = 0; i < 6; i++) {
-    const nx = ((i * 260 + 120 - cx * 0.4) % 1560 + 1560) % 1560 - 100; if (nx < -60 || nx > W + 20) continue;
+    const nx = ((i * 260 + 120 - cx * 0.4) % 1560 + 1560) % 1560 - 100; if (nx < -90 || nx > W + 90) continue;
     const ny = GROUND - 44, b = ((frame >> 4) + i) & 1;
     rect(nx - 6, ny + 8, 26, 2, '#6a5a80'); rect(nx - 4, ny + 10, 2, 6, '#6a5a80'); rect(nx + 16, ny + 10, 2, 6, '#6a5a80'); rect(nx - 6, ny + 2, 2, 7, '#6a5a80');
     disc(nx + 7, ny - 2, 4, '#4a3a5e'); rect(nx + 3, ny + 2, 8, 8, '#4a3a5e'); rect(nx + 10, ny - 16 - b, 1, 14, '#5a5468');
@@ -275,7 +275,7 @@ function drawRoofSky(cx) {
   }
   ctx.globalAlpha = 1;
   const bx = ((900 - cx * 0.3) % 1800 + 1800) % 1800 - 300, ang = Math.sin(frame * 0.012) * 0.5;
-  if (bx > -120 && bx < W + 120) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.08; ctx.fillStyle = '#fff0c0'; ctx.beginPath(); ctx.moveTo(bx, GROUND - 26); ctx.lineTo(bx + Math.sin(ang) * 300 - 30, HUD); ctx.lineTo(bx + Math.sin(ang) * 300 + 30, HUD); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  if (bx > -200 && bx < W + 200) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.08; ctx.fillStyle = '#fff0c0'; ctx.beginPath(); ctx.moveTo(bx, GROUND - 26); ctx.lineTo(bx + Math.sin(ang) * 300 - 30, HUD); ctx.lineTo(bx + Math.sin(ang) * 300 + 30, HUD); ctx.fill(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   bands(0, GROUND - 26, W, 26, ['#0c0818', '#08060f']);
 }
 const SIGNS = ['HONK IF U PUKED', 'GO VOMITRON', 'DEWEY OWES ME $40', 'IS THIS CABLE?', 'KEEP IT DOWN', 'FREE ROXY', 'ENCORE!'];
@@ -285,7 +285,7 @@ function drawBasementWall(cx) {
   for (let x = -off; x < W; x += 96) ctx.drawImage(WALL, x, HUD);
   for (const d of WALL_DECOR) {
     const x = Math.round(d.x - wx);
-    if (x < -120 || x > W + 120) continue;
+    if (x < -200 || x > W + 120) continue;
     switch (d.t) {
       case 'banner': drawBanner(d.center ? Math.round(x - (d.str.length * 8 + 16) / 2) : x, d.y, d.str, d.c); break;
       case 'window':
@@ -343,30 +343,30 @@ const PROPS_B1 = [
   { t:'candles', x:2700 }, { t:'mic', x:2560 }, { t:'spot', x:2664 },
 ];
 const PROPS_F1 = [
-  { t:'basedoor', x:2 }, { t:'fan', x:620 }, { t:'mirrorball', x:1500 }, { t:'sink', x:390 }, { t:'stove', x:440 }, { t:'chairs', x:236 }, { t:'archway', x:924 },
+  { t:'basedoor', x:2 }, { t:'fan', x:620 }, { t:'mirrorball', x:1500 }, { t:'sink', x:390 }, { t:'stove', x:456 }, { t:'chairs', x:236 }, { t:'archway', x:924 },
   { t:'fireplace', x:1596 }, { t:'floorlamp', x:1010 }, { t:'floorlamp', x:1760 }, { t:'plant', x:1262 }, { t:'archway', x:2230 },
   { t:'floorlamp', x:2380 }, { t:'plant', x:2700 },
 ];
 const PROPS_F2 = [
-  { t:'basedoor', x:2, label:'1F' }, { t:'nightlight', x:150 }, { t:'nightlight', x:690 }, { t:'bunk', x:896, when:[1, 0] }, { t:'teddy', x:1150 }, { t:'nightlight', x:1270 },
+  { t:'basedoor', x:2, label:'1F' }, { t:'nightlight', x:128 }, { t:'nightlight', x:720 }, { t:'bunk', x:896, when:[1, 0] }, { t:'teddy', x:1150 }, { t:'nightlight', x:1270 },
   { t:'tank', x:1824 }, { t:'towels', x:1960 }, { t:'lavalamp', x:2152 }, { t:'blacklight', x:2420 }, { t:'lavalamp', x:2540 }, { t:'bgamps', x:2612 },
   { t:'nightstand', x:2846 }, { t:'nightstand', x:3010 },
 ];
 const PROPS_F3 = [
-  { t:'basedoor', x:2, label:'2F' }, { t:'dressform', x:230 }, { t:'mannequins', x:700 }, { t:'mannequins', x:2440 }, { t:'xmastree', x:560 }, { t:'rocker', x:800 }, { t:'crib', x:990 },
-  { t:'dressform', x:1320 }, { t:'recordpile', x:1620 }, { t:'recordpile', x:1760 }, { t:'cashbags', x:2290 }, { t:'cashbags', x:2616 },
+  { t:'basedoor', x:2, label:'2F' }, { t:'dressform', x:230 }, { t:'mannequins', x:700 }, { t:'mannequins', x:2440 }, { t:'xmastree', x:560 }, { t:'rocker', x:1120 }, { t:'crib', x:990 },
+  { t:'dressform', x:1320 }, { t:'recordpile', x:1620 }, { t:'recordpile', x:1956 }, { t:'cashbags', x:2144 }, { t:'cashbags', x:2616 },
   { t:'recordpile', x:2860 },
 ];
 const PROPS_RF = [
-  { t:'hatch', x:6 }, { t:'tvantenna', x:300 }, { t:'dish', x:690 }, { t:'tvantenna', x:1040 }, { t:'weathervane', x:1380 }, { t:'tvantenna', x:1676 },
-  { t:'glorydish', x:1560 }, { t:'dish', x:2120 }, { t:'mast', x:2700 },
+  { t:'hatch', x:6 }, { t:'tvantenna', x:300 }, { t:'dish', x:784 }, { t:'tvantenna', x:1040 }, { t:'weathervane', x:1380 }, { t:'tvantenna', x:1676 },
+  { t:'glorydish', x:1504 }, { t:'dish', x:2120 }, { t:'mast', x:2700 },
 ];
 const PROPS = { b1:PROPS_B1, f1:PROPS_F1, f2:PROPS_F2, f3:PROPS_F3, rf:PROPS_RF };
 function drawProps(cx) {
   for (const d of PROPS[L.id]) {
     if (d.when && !slotIs(d.when[0], d.when[1])) continue;
     const x = Math.round(d.x - cx);
-    if (x < -120 || x > W + 120) continue;
+    if (x < -220 || x > W + 180) continue;
     switch (d.t) {
       case 'bathdoor':
         rect(x, GROUND - 52, 34, 52, '#3a2410'); rect(x + 2, GROUND - 50, 30, 50, '#d8e8f8');
@@ -396,7 +396,7 @@ function drawProps(cx) {
       case 'merch':
         rect(x, GROUND - 24, 70, 4, '#8a5428'); rect(x + 4, GROUND - 20, 3, 20, '#5a3418'); rect(x + 63, GROUND - 20, 3, 20, '#5a3418');
         for (let i = 0; i < 3; i++) { rect(x + 6 + i * 21, GROUND - 40, 16, 16, ['#1e1a28', '#c02848', '#1e1a28'][i]); rect(x + 10 + i * 21, GROUND - 36, 8, 2, '#9ae030'); }
-        rect(x + 4, GROUND - 62, 62, 18, '#f8f4e4'); text('TEES $5', x + 35, GROUND - 60, '#c02848', { align:'center' }); text('XXL ONLY', x + 35, GROUND - 52, '#3a3020', { align:'center' }); break;
+        rect(x + 1, GROUND - 62, 68, 18, '#f8f4e4'); text('TEES $5', x + 35, GROUND - 60, '#c02848', { align:'center' }); text('XXL ONLY', x + 35, GROUND - 52, '#3a3020', { align:'center' }); break;
       case 'heater':
         for (let i = 0; i < 2; i++) { const dy = (frame * 1.5 + i * 40) % 60; rect(x + 4, GROUND - 56 + dy, 1, 3, '#80c8ff'); }
         rect(x - 6, GROUND - 1, 30, 1, '#3a68b8');
@@ -421,7 +421,7 @@ function drawProps(cx) {
         rect(x, GROUND - 22, 30, 22, '#a87038'); rect(x, GROUND - 22, 30, 2, '#e0a860'); rect(x + 13, GROUND - 22, 4, 22, '#e8c890');
         rect(x + 32, GROUND - 16, 24, 16, '#986028'); rect(x + 32, GROUND - 16, 24, 2, '#d09858');
         rect(x + 5, GROUND - 42, 22, 20, '#c07840'); rect(x + 5, GROUND - 42, 22, 2, '#f0b070'); rect(x + 14, GROUND - 42, 4, 20, '#e8c890');
-        text('XMAS', x + 7, GROUND - 34, '#7a3a10'); break;
+        text('XMAS', x + 8, GROUND - 33, '#7a3a10', { scale:0.5 }); break;
       case 'bgamps':
         for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
           const ax = x + i * 30, ay = GROUND - 28 - j * 28;
@@ -509,7 +509,7 @@ function drawProps(cx) {
         rect(x + 6, GROUND - 21, 1, 1, '#141018'); rect(x + 10, GROUND - 21, 1, 1, '#141018'); disc(x + 8, GROUND - 17, 2, '#e8c890'); rect(x + 4, GROUND - 13, 9, 2, '#e02838'); break;
       case 'tank':
         rect(x, GROUND - 32, 30, 16, '#f4f4fa'); rect(x, GROUND - 32, 30, 2, '#ffffff'); rect(x + 26, GROUND - 32, 4, 16, '#c8c8d8'); rect(x + 4, GROUND - 28, 5, 2, '#c8c4d4');
-        rect(x + 2, GROUND - 38, 26, 6, '#f8f4e4'); text('P.U.R.E.', x + 15, GROUND - 38, '#3048c0', { align:'center' }); break;
+        rect(x + 2, GROUND - 38, 26, 6, '#f8f4e4'); text('PURE', x + 15, GROUND - 37, '#3048c0', { align:'center', scale:0.5 }); break;
       case 'towels':
         rect(x, GROUND - 90, 40, 2, '#c8c4d4'); rect(x + 4, GROUND - 88, 14, 26, '#ff88b8'); rect(x + 20, GROUND - 88, 14, 22, '#80d8d0'); rect(x + 4, GROUND - 66, 14, 2, '#e05888'); break;
       case 'lavalamp': {
@@ -598,8 +598,10 @@ function drawTiles(cx) {
       else if (t === 3) ctx.drawImage(roof ? HOUSE.grate : HOUSE.beam, x, y);
       else if (t === 4) ctx.drawImage(roof ? HOUSE.chimney[above === 4 ? 1 : 0] : TILE.crate, x, y);
       else if (t === 7) {
-        rect(x, y + 4, T, 12, (tx & 1) ? '#c02838' : '#3048c0'); rect(x, y + 4, T, 2, '#ffd850'); rect(x + 6, y + 9, 4, 4, '#ffd850');
-        if (tx & 1) { const up = Math.round(Math.abs(Math.sin(frame * 0.08)) * 6); ctx.strokeStyle = '#c8c4d4'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 4; k++) ctx.lineTo(x + (k % 2 ? 2 : -2), y + 4 - k * (2 + up / 4)); ctx.stroke(); disc(x, y - 6 - up, 4, '#f8f0f0'); rect(x - 1, y - 7 - up, 1, 1, '#140b1a'); rect(x + 1, y - 7 - up, 1, 1, '#140b1a'); rect(x - 1, y - 4 - up, 3, 1, '#c02838'); rect(x - 2, y - 12 - up, 5, 3, '#ff60c0'); }
+        let sx = tx; while (tileT(sx - 1, ty) === 7) sx--;
+        const right = ((tx - sx) & 1) === 1;
+        rect(x, y + 4, T, 12, right ? '#c02838' : '#3048c0'); rect(x, y + 4, T, 2, '#ffd850'); rect(x + 6, y + 9, 4, 4, '#ffd850');
+        if (right) { const up = Math.round(Math.abs(Math.sin(frame * 0.08)) * 6); ctx.strokeStyle = '#c8c4d4'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 4; k++) ctx.lineTo(x + (k % 2 ? 2 : -2), y + 4 - k * (2 + up / 4)); ctx.stroke(); disc(x, y - 6 - up, 4, '#f8f0f0'); rect(x - 1, y - 7 - up, 1, 1, '#140b1a'); rect(x + 1, y - 7 - up, 1, 1, '#140b1a'); rect(x - 1, y - 4 - up, 3, 1, '#c02838'); rect(x - 2, y - 12 - up, 5, 3, '#ff60c0'); }
       }
       continue;
     }
@@ -1019,7 +1021,7 @@ function drawEnemy(e, cx) {
     return;
   }
   drawHumanoidEntity(SETS[e.type], e, cx, white);
-  if (e.mode === 'conga' && e.idx === 0) { const nx = Math.round(e.x + 6 - cx), ny = Math.round(e.y - 14 + Math.sin(frame * 0.15) * 3), c = (frame >> 4) & 1 ? '#ffd850' : '#ff88cc'; disc(nx - 2, ny + 3, 2, c); rect(nx, ny - 4, 1, 7, c); rect(nx + 1, ny - 4, 3, 1, c); }
+  if (e.mode === 'conga' && e.idx === 0 && !e.slip) { const nx = Math.round(e.x + 6 - cx), ny = Math.round(e.y - 14 + Math.sin(frame * 0.15) * 3), c = (frame >> 4) & 1 ? '#ffd850' : '#ff88cc'; disc(nx - 2, ny + 3, 2, c); rect(nx, ny - 4, 1, 7, c); rect(nx + 1, ny - 4, 3, 1, c); }
 }
 const SETS = { mosher:MOSHER, pusher:PUSHER, aerobic:AEROBIC, airg:AIRG };
 const DAZED_LINES = {
@@ -1095,8 +1097,7 @@ function drawForeground(cx) {
   }
 }
 function drawRain() {
-  const sl = 1.5 + wind * 3;
-  for (let i = 0; i < 60; i++) { const x = ((i * 53 + frame * (3 + sl)) % (W + 40)) - 20, y = HUD + ((i * 97 + frame * 7) % (GROUND - HUD)); rect(x, y, 1, 4, '#6a78a8'); }
+  for (let i = 0; i < 60; i++) { const x = ((i * 53 + rainX) % (W + 40) + (W + 40)) % (W + 40) - 20, y = HUD + ((i * 97 + frame * 7) % (GROUND - HUD)); rect(x, y, 1, 4, '#6a78a8'); }
   if (flashT > 6) { ctx.globalAlpha = 0.5; rect(0, HUD, W, H - HUD, '#e0e8ff'); ctx.globalAlpha = 1; }
   if (windT >= 300 && windT < 360 && !camLock && (frame >> 3) & 1) text(windDir > 0 ? 'WIND \u25BA\u25BA' : '\u25C4\u25C4 WIND', 160, HUD + 8, '#c8ff3c', { align:'center', shadow:'#000' });
 }
@@ -1169,11 +1170,11 @@ function drawPlayScene() {
     light(sx0, sy0, 24, '#fff0a0', 0.4); if ((frame >> 2) & 1) text('!', sx0 - 3, sy0 - 24, '#fff0a0', { shadow:'#000' });
   }
   drawParts(cx);
-  const inDark = DARK.some(([a, b]) => P.x > a * T - 40 && P.x < b * T + 40);
-  drawLighting(flashT > 0 ? 0.08 : inDark ? 0.86 : THEME_DARK[L.theme] || 0.6);
-  if (L.theme === 'roof') drawRain();
-  if (L.theme === 'basement' && !camLock) drawForeground(cx);
   ctx.restore();
+  const inDark = DARK.some(([a, b]) => P.x > a * T - 40 && P.x < b * T + 40);
+  drawLighting(flashT > 0 ? 0.08 : inDark ? 0.86 : THEME_DARK[L.theme] || 0.6, sx, sy);
+  if (L.theme === 'roof') drawRain();
+  if (L.theme === 'basement' && !camLock) { ctx.save(); ctx.translate(sx, sy); drawForeground(cx); ctx.restore(); }
   if (inDark && (frame >> 5) & 1) text('LIGHTS OUT', 160, HUD + 6, '#a8a4b8', { align:'center', shadow:'#000' });
   drawHUD();
   if (demo && (frame >> 5) & 1) text('DEMO PLAY \u00B7 PRESS ANY BUTTON', 160, H - 12, '#c8ff3c', { align:'center', shadow:'#000' });
@@ -1212,7 +1213,7 @@ function sceneBasement() {
   for (let i = 0; i < 4; i++) { const cx = 60 + i * 66, col = ['#ff60c0', '#40c0ff', '#ffc030', '#60ff90'][(i + (t >> 5)) % 4]; ctx.globalAlpha = 0.18; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx - 40 + Math.sin(t * 0.03 + i) * 30, 140); ctx.lineTo(cx + 40 + Math.sin(t * 0.03 + i) * 30, 140); ctx.fill(); ctx.globalAlpha = 1; }
   drawBanner(110, 14, 'VOMITRON', '#ff70c0');
   ctx.drawImage(DRUM_PURGED, 140, 84);
-  disc(160, 122, 16, '#c8c4d4'); disc(160, 122, 14, '#7a1020'); disc(160, 122, 12, '#f4f0e8'); text('VTRN', 160, 118, '#7a1020', { align:'center' });
+  disc(160, 122, 16, '#c8c4d4'); disc(160, 122, 14, '#7a1020'); disc(160, 122, 12, '#f4f0e8'); text('VTRN', 160, 120, '#7a1020', { align:'center', scale:0.5 });
   const b = (t >> 3) & 1;
   ctx.drawImage(ROXY[1], 0, 0, 30, 40, 200, 64 + b, 60, 80);
   rect(204, 74, 2, 66, '#8a8698');
@@ -1359,7 +1360,6 @@ function sceneWreck() {
     rect(x + 20, y + 70, 120, 20, '#8a8698'); rect(x + 60, y + 50, 40, 22, '#e8e8f0'); rect(x + 100, y + 60, 30, 3, '#ffd850');
     for (let i = 0; i < 6; i++) { const fh = 6 + ((frame >> 2) + i * 3) % 8; rect(x + 30 + i * 18, y + 70 - fh, 8, fh, i % 2 ? '#ff7020' : '#ffc030'); }
     ctx.drawImage(DEWEY_BIG, Math.round(x + w / 2 - 32), Math.round(y + h - 60));
-    rect(x + w / 2 - 20, y + h - 60, 40, 14, '#2a1a40');
     rect(x, y + h - 9, w, 9, '#a01828'); text('BREAKING: REVEREND IN CUL-DE-SAC CRASH', x + w - (frame % (w + 300)), y + h - 9, '#ffd850');
   });
 }
@@ -1515,6 +1515,11 @@ function render() {
     case 'fall': drawPlayScene(); if (stateT > 20 && stateT < 56) rect(0, HUD, W, H - HUD, '#000'); break;
     case 'tally': drawTally(); break;
   }
+  if (auBlocked() && !demo) {
+    const by = state === 'title' ? 72 : state === 'scene' ? 151 : state === 'tally' ? 4 : H - 14;
+    rect(44, by, 232, 12, '#0a0410'); rect(44, by, 232, 1, '#ffd850');
+    text('PRESS KEY OR CLICK FOR SOUND', 160, by + 2, '#ffd850', { align:'center' });
+  }
 }
 
 let last = 0, acc = 0;
@@ -1523,10 +1528,13 @@ function loop(ts) {
   if (!last) last = ts;
   acc += Math.max(0, Math.min(100, ts - last)); last = ts;
   let n = 0; while (acc >= STEP && n < 4) { update(); acc -= STEP; n++; }
+  if (acc >= STEP) acc = 0;
   render(); requestAnimationFrame(loop);
 }
 document.addEventListener('visibilitychange', () => {
+  last = 0; acc = 0;
   if (document.hidden) {
+    clearInputs();
     if (state === 'play') { state = 'pause'; pauseIdx = 0; for (const k of ACTS) frozenPress[k] = 0; }
     auSuspend();
   } else {

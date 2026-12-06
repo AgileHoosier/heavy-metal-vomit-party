@@ -14,7 +14,7 @@ const BMP_FONT = {
   '3':[0x3c,0x66,0x06,0x1c,0x06,0x66,0x3c], '4':[0x0c,0x1c,0x3c,0x6c,0x7e,0x0c,0x0c], '5':[0x7e,0x60,0x7c,0x06,0x06,0x66,0x3c],
   '6':[0x3c,0x60,0x7c,0x66,0x66,0x66,0x3c], '7':[0x7e,0x06,0x0c,0x18,0x18,0x18,0x18], '8':[0x3c,0x66,0x66,0x3c,0x66,0x66,0x3c],
   '9':[0x3c,0x66,0x66,0x3e,0x06,0x0c,0x38], ':':[0x00,0x18,0x18,0x00,0x18,0x18,0x00], ';':[0x00,0x18,0x18,0x00,0x18,0x18,0x30],
-  '?':[0x3c,0x66,0x06,0x1c,0x18,0x00,0x18],
+  '=':[0x00,0x00,0x7e,0x00,0x7e,0x00,0x00], '?':[0x3c,0x66,0x06,0x1c,0x18,0x00,0x18],
   'A':[0x3c,0x66,0x66,0x7e,0x66,0x66,0x66], 'B':[0x7c,0x66,0x66,0x7c,0x66,0x66,0x7c], 'C':[0x3c,0x66,0x60,0x60,0x60,0x66,0x3c],
   'D':[0x78,0x6c,0x66,0x66,0x66,0x6c,0x78], 'E':[0x7e,0x60,0x60,0x78,0x60,0x60,0x7e], 'F':[0x7e,0x60,0x60,0x78,0x60,0x60,0x60],
   'G':[0x3c,0x66,0x60,0x6e,0x66,0x66,0x3e], 'H':[0x66,0x66,0x66,0x7e,0x66,0x66,0x66], 'I':[0x3c,0x18,0x18,0x18,0x18,0x18,0x3c],
@@ -78,27 +78,27 @@ const SLIME = ['#f0ffb0', '#d0ff60', '#b8f030', '#98d820', '#78c018', '#58a010',
 const GOLD = ['#fff8d0', '#ffe890', '#ffd850', '#f8c030', '#e8a020', '#d08818', '#b07010', '#885008'];
 
 const ACTS = ['left', 'right', 'up', 'down', 'jump', 'fire', 'snot', 'fart', 'start'];
-const held = {}, pressed = {}, kbd = {}, touch = {}, prevHeld = {};
-for (const a of ACTS) held[a] = pressed[a] = kbd[a] = touch[a] = prevHeld[a] = 0;
+const held = {}, pressed = {}, kbd = {}, touch = {}, prevHeld = {}, eatHeld = {}, tapLatch = {};
+for (const a of ACTS) held[a] = pressed[a] = kbd[a] = touch[a] = prevHeld[a] = eatHeld[a] = tapLatch[a] = 0;
 const KEYMAP = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down',
   KeyZ:'jump', KeyK:'jump', Space:'jump', KeyX:'fire', KeyJ:'fire', KeyC:'snot', KeyI:'snot', KeyV:'fart', KeyL:'fart', Enter:'start', KeyP:'start', Escape:'start' };
 const keysDown = new Set();
 const syncKbd = a => { kbd[a] = 0; for (const c of keysDown) if (KEYMAP[c] === a) { kbd[a] = 1; break; } };
 const btnKey = e => e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter');
 const modKey = e => e.ctrlKey || e.metaKey || e.altKey;
-const releaseKeys = () => { keysDown.clear(); for (const a of ACTS) kbd[a] = 0; };
+const releaseKeys = () => { keysDown.clear(); for (const a of ACTS) kbd[a] = tapLatch[a] = 0; };
 addEventListener('keydown', e => {
   if (e.metaKey) { releaseKeys(); return; }
   if (modKey(e) || btnKey(e)) return;
-  if (e.code === 'KeyM') { if (e.repeat) return; auInit(); setSound(!AU.on); return; }
-  const a = KEYMAP[e.code]; if (a) { e.preventDefault(); if (e.repeat && !keysDown.has(e.code)) return; keysDown.add(e.code); kbd[a] = 1; auInit(); }
+  if (e.code === 'KeyM') { if (e.repeat) return; const u = auBlocked(); auInit(); setSound(u ? true : !AU.on); return; }
+  const a = KEYMAP[e.code]; if (a) { e.preventDefault(); if (e.repeat && !keysDown.has(e.code)) return; keysDown.add(e.code); kbd[a] = 1; if (!e.repeat) tapLatch[a] = 1; auInit(); }
+  else if (auBlocked()) auInit();
 });
 addEventListener('keyup', e => {
   if (e.code === 'MetaLeft' || e.code === 'MetaRight') { releaseKeys(); return; }
   const a = KEYMAP[e.code];
   if (a) { const was = keysDown.delete(e.code); syncKbd(a); if (was && !modKey(e) && !btnKey(e)) e.preventDefault(); }
 });
-addEventListener('blur', () => { releaseKeys(); screenTouches.clear(); for (const a of ACTS) touch[a] = 0; });
 function pollInput() {
   const gp = {};
   try {
@@ -110,38 +110,62 @@ function pollInput() {
       gp.jump = gp.jump || b(0); gp.fire = gp.fire || b(2); gp.snot = gp.snot || b(3); gp.fart = gp.fart || b(1); gp.start = gp.start || b(9);
     }
   } catch (e) {}
-  const raw = a => (kbd[a] || touch[a] || gp[a]) ? 1 : 0;
+  if (ACTS.some(a => gp[a] && !prevHeld[a])) auInit();
+  const phys = a => (kbd[a] || touch[a] || gp[a]) ? 1 : 0;
+  const raw = a => (phys(a) || tapLatch[a]) ? 1 : 0;
   if (demo) {
-    if (ACTS.some(a => raw(a) && !prevHeld[a])) { stopDemo(); for (const a of ACTS) { prevHeld[a] = raw(a); pressed[a] = held[a] = demoPrev[a] = 0; } return; }
+    if (ACTS.some(a => raw(a) && (!prevHeld[a] || tapLatch[a]))) { stopDemo(); for (const a of ACTS) { prevHeld[a] = phys(a); pressed[a] = held[a] = demoPrev[a] = eatHeld[a] = tapLatch[a] = 0; } return; }
     const dk = demo();
-    for (const a of ACTS) { const v = dk[a] ? 1 : 0; pressed[a] = v && !demoPrev[a] ? 1 : 0; held[a] = v; demoPrev[a] = v; prevHeld[a] = raw(a); }
+    for (const a of ACTS) { const v = dk[a] ? 1 : 0; pressed[a] = v && !demoPrev[a] ? 1 : 0; held[a] = v; demoPrev[a] = v; prevHeld[a] = phys(a); eatHeld[a] = tapLatch[a] = 0; }
     return;
   }
-  for (const a of ACTS) { const v = raw(a); pressed[a] = v && !prevHeld[a] ? 1 : 0; held[a] = v; prevHeld[a] = v; demoPrev[a] = 0; }
+  for (const a of ACTS) {
+    const p = phys(a), tap = tapLatch[a], v = (p || tap) ? 1 : 0;
+    tapLatch[a] = 0;
+    if (!p || tap) eatHeld[a] = 0;
+    const eff = eatHeld[a] ? 0 : v;
+    pressed[a] = eff && (!prevHeld[a] || tap) ? 1 : 0; held[a] = eff; prevHeld[a] = p; demoPrev[a] = 0;
+  }
 }
 const demoPrev = {};
-document.querySelectorAll('#pad .pb').forEach(el => {
-  const k = el.dataset.k;
-  const on = e => { e.preventDefault(); auInit(); touch[k] = 1; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (_) {} };
-  const off = e => { e.preventDefault(); touch[k] = 0; el.classList.remove('on'); };
-  el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
+const isPrimaryBtn = e => !e || e.button == null || e.button === 0;
+const isPrimaryUp = e => e && e.buttons != null ? !(e.buttons & 1) : isPrimaryBtn(e);
+const ptrId = e => e && e.pointerId != null ? e.pointerId : 0;
+const screenTouches = new Map();
+const padPtrs = new Map();
+const syncTouch = a => {
+  for (const v of screenTouches.values()) if (v === a) { touch[a] = 1; return; }
+  for (const [el, ptrs] of padPtrs) if (el.dataset.k === a && ptrs.size) { touch[a] = 1; return; }
+  touch[a] = 0;
+};
+const padBtns = Array.from(document.querySelectorAll('#pad .pb'));
+padBtns.forEach(el => {
+  const k = el.dataset.k, ptrs = new Set();
+  padPtrs.set(el, ptrs);
+  const on = e => { if (!isPrimaryBtn(e)) return; e.preventDefault(); auInit(); ptrs.add(ptrId(e)); touch[k] = 1; tapLatch[k] = 1; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (_) {} };
+  const off = (e, isUp) => { if (isUp && !isPrimaryUp(e)) return; if (!ptrs.delete(ptrId(e))) return; e.preventDefault(); if (!ptrs.size) el.classList.remove('on'); syncTouch(k); };
+  el.addEventListener('pointerdown', on); el.addEventListener('pointermove', e => { if (ptrs.size && e && e.buttons != null && !(e.buttons & 1)) off(e); });
+  el.addEventListener('pointerup', e => off(e, true)); el.addEventListener('pointercancel', off);
   el.addEventListener('lostpointercapture', off); el.addEventListener('contextmenu', e => e.preventDefault());
 });
-const screenTouches = new Map();
-const clearScreenTouch = e => {
-  const id = e && e.pointerId != null ? e.pointerId : 0;
-  const a = screenTouches.get(id);
+const clearInputs = () => { releaseKeys(); screenTouches.clear(); for (const ptrs of padPtrs.values()) ptrs.clear(); for (const a of ACTS) touch[a] = eatHeld[a] = tapLatch[a] = 0; for (const el of padBtns) el.classList.remove('on'); };
+addEventListener('blur', clearInputs);
+const clearScreenTouch = (e, isUp) => {
+  if (isUp && !isPrimaryUp(e)) return;
+  const id = ptrId(e), a = screenTouches.get(id);
   if (!a) return;
   screenTouches.delete(id);
-  if (![...screenTouches.values()].includes(a)) touch[a] = 0;
+  syncTouch(a);
 };
 screenEl.addEventListener('pointerdown', e => {
+  if (!isPrimaryBtn(e)) return;
   screenEl.focus(); auInit();
   clearScreenTouch(e);
   const a = demo || state === 'title' ? 'start' : state === 'scene' ? 'jump' : null;
-  if (a) { screenTouches.set(e && e.pointerId != null ? e.pointerId : 0, a); touch[a] = 1; }
+  if (a) { screenTouches.set(ptrId(e), a); touch[a] = 1; tapLatch[a] = 1; }
 });
-addEventListener('pointerup', clearScreenTouch);
+addEventListener('pointermove', e => { if (screenTouches.size && e && e.buttons != null && !(e.buttons & 1)) clearScreenTouch(e); });
+addEventListener('pointerup', e => clearScreenTouch(e, true));
 addEventListener('pointercancel', clearScreenTouch);
 const floorBadges = Array.from(document.querySelectorAll('#floors .floor'));
 function syncFloorBadges() {
@@ -156,20 +180,36 @@ function syncFloorBadges() {
   });
 }
 const sndBtn = document.getElementById('snd');
-sndBtn.addEventListener('click', () => { auInit(); setSound(!AU.on); screenEl.focus(); });
+let lastSndState = '';
+function syncSoundUI() {
+  if (!sndBtn) return;
+  const blk = auBlocked(), txt = !AU.on ? 'SOUND OFF' : blk ? 'ENABLE SOUND' : 'SOUND ON';
+  const pr = AU.on && !blk ? 'true' : 'false', key = txt + '|' + pr;
+  if (key === lastSndState) return;
+  lastSndState = key;
+  sndBtn.setAttribute('aria-pressed', pr); sndBtn.textContent = txt;
+}
+sndBtn.addEventListener('click', () => { const u = auBlocked(); auInit(); setSound(u ? true : !AU.on); screenEl.focus(); });
 function setSound(on) {
   AU.on = on; if (AU.master) AU.master.gain.value = on ? 0.5 : 0;
-  sndBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); sndBtn.textContent = on ? 'SOUND ON' : 'SOUND OFF';
+  syncSoundUI();
   try { localStorage.setItem('hmvp_sound', on ? '1' : '0'); } catch (e) {}
 }
 const crtBtn = document.getElementById('crt');
 crtBtn.addEventListener('click', () => {
+  auInit();
   const on = !screenEl.classList.contains('crt'); screenEl.classList.toggle('crt', on);
   crtBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); crtBtn.textContent = on ? 'CRT ON' : 'CRT OFF';
   screenEl.focus();
 });
 document.getElementById('fs').addEventListener('click', () => {
-  try { const p = screenEl.requestFullscreen ? screenEl.requestFullscreen() : null; if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  auInit();
+  try {
+    const p = document.fullscreenElement
+      ? (document.exitFullscreen ? document.exitFullscreen() : null)
+      : (screenEl.requestFullscreen ? screenEl.requestFullscreen() : null);
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
   screenEl.focus();
 });
 
@@ -290,7 +330,7 @@ const LEVELS = {
     toys:() => [{ kind:'toilet', x:114 * T, y:GROUND - 30, w:32, h:30, cd:0, flush:0, onHit:t => { t.flush = 110; t.cd = 150; sfx('flush'); popText('FLUSHED!', t.x + 16, t.y - 10, '#80c8ff', 60); }, update:flushGeyser }],
     spawns:[['rat', 16], ['pusher', 24], ['mosher', 46], ['aerobic', 64], ['sheet', 72], ['airg', 82], ['pusher', 96],
             ['mosher', 118], ['airg', 134], ['sheet', 144], ['rat', 165], ['pusher', 170]],
-    pickups:[['pizza', 19.5], ['pizza', 81.5], ['pizza', 114.5], ['record', 138.5], ['punch', 172]],
+    pickups:[['pizza', 19.5], ['pizza', 81.5], ['pizza', 114.5], ['record', 138.5], ['punch', 174.5]],
     tvs:[9, 63, 101, 131, 168], checks:[3, 50, 99, 130, 172], gag:{ col:70, kind:'board' }, next:'f3', trashEnd:174,
     zone:tx => tx < 48 ? 'carpet' : tx < 100 ? 'pink' : tx < 128 ? 'lino' : tx < 176 ? 'purple' : 'wood', doorSign:['GOD', 'SEES'],
   },
@@ -358,7 +398,7 @@ const LEVELS = {
     pools:{ ground:['pusher', 'mosher'], air:['sheet'] },
     spawns:[['mosher', 40], ['aerobic', 48], ['sheet', 57], ['airg', 66], ['sheet', 88],
             ['mosher', 96], ['aerobic', 104], ['airg', 122], ['pusher', 128], ['sheet', 136], ['mosher', 146]],
-    pickups:[['pizza', 37], ['punch', 51.5], ['record', 93.5], ['pizza', 145.5], ['punch', 150]],
+    pickups:[['pizza', 37], ['punch', 51.5], ['record', 93.5], ['pizza', 145.5], ['punch', 148.5]],
     tvs:[9, 55, 80, 126], checks:[3, 40, 82, 128, 150], gag:{ col:61, kind:'cat' }, next:null, trashEnd:150,
   },
 };
@@ -447,7 +487,7 @@ let score = 0, shake = 0, cam = 0, camLock = false, doorOpen = false, cpIndex = 
 let lastBossStop = -99, recordsFound = 0, cpRecord = false, cpScore = 0, cpTvsOff = [], cpGag = false, pauseIdx = 0, thunderT = 0;
 let frisbees = [], carts = [], yells = [], floorScore = 0;
 const frozenPress = {};
-let toys = [], combo = 0, comboT = 0, hitStop = 0, smite = null, lastLine = 0, wind = 0, windT = 0, windDir = 1, flashT = 0, boltT = 400, discs = [], notes = [], clouds = [], snots = [], P, enemies, dazed, blobs, puddles, parts, pops, pickups, sticks, waves, boss, spawns, lamps, tvs, tracts, trash, beams, gag;
+let toys = [], combo = 0, comboT = 0, hitStop = 0, smite = null, lastLine = 0, wind = 0, windT = 0, windDir = 1, rainX = 0, flashT = 0, boltT = 400, discs = [], notes = [], clouds = [], snots = [], P, enemies, dazed, blobs, puddles, parts, pops, pickups, sticks, waves, boss, spawns, lamps, tvs, tracts, trash, beams, gag;
 let sceneList = null, sceneIdx = 0, afterScene = null, tally = 0, clearBonus = 0;
 
 function newPlayer(x) {
@@ -468,9 +508,9 @@ function makeTrash() {
 function resetLevel(fromCp = false) {
   const keepCp = fromCp ? cpIndex : 0;
   const keepRec = fromCp && cpRecord;
-  frisbees = []; carts = []; yells = []; notes = []; discs = []; wind = 0; windT = 0; flashT = 0; thunderT = 0; boltT = 400;
+  frisbees = []; carts = []; yells = []; notes = []; discs = []; wind = 0; windT = 0; rainX = 0; flashT = 0; thunderT = 0; boltT = 400;
   clouds = []; snots = []; enemies = []; dazed = []; blobs = []; puddles = []; parts = []; pops = []; sticks = []; waves = []; tracts = []; beams = [];
-  for (const k of ACTS) frozenPress[k] = 0;
+  for (const k of ACTS) frozenPress[k] = eatHeld[k] = 0;
   trash = makeTrash();
   const startX = CHECKS[keepCp] * T + 14;
   spawns = SPAWNS.map(([type, x, o]) => ({ type, x:x * T, done:fromCp && keepCp > 0 && x * T <= startX, o }));
@@ -542,6 +582,8 @@ function saveHi() { if (!demo && score > hiscore) { hiscore = score; try { local
 function update() {
   frame++; stateT++;
   pollInput();
+  if (AU.resuming && AU.resumeT > 0 && --AU.resumeT === 0) AU.resuming = null;
+  syncSoundUI();
   if (shake > 0) shake--;
   switch (state) {
     case 'title':
@@ -554,7 +596,10 @@ function update() {
       break;
     case 'scene': updateScene(); break;
     case 'floorcard':
-      if (stateT > 160 || (stateT > 30 && (pressed.start || pressed.jump))) { state = 'play'; stateT = 0; syncFloorBadges(); playSong(L.song); }
+      if (stateT > 160 || (stateT > 30 && (pressed.start || pressed.jump))) {
+        if (stateT <= 160) for (const a of ['start', 'jump']) if (pressed[a]) eatHeld[a] = 1;
+        state = 'play'; stateT = 0; syncFloorBadges(); playSong(L.song);
+      }
       break;
     case 'play':
       if (pressed.start) { state = 'pause'; pauseIdx = 0; for (const k of ACTS) frozenPress[k] = 0; sfx('pause'); auHold(); break; }
@@ -562,7 +607,7 @@ function update() {
     case 'pause':
       if (pressed.up || pressed.down) { pauseIdx = (pauseIdx + (pressed.down ? 1 : 2)) % 3; sfx('select'); }
       else if (pressed.start || pressed.jump || pressed.fire) {
-        if (pauseIdx === 0) { state = 'play'; auResume(); sfx('pause'); }
+        if (pauseIdx === 0) { for (const a of ['start', 'jump', 'fire']) if (pressed[a]) eatHeld[a] = 1; state = 'play'; auResume(); sfx('pause'); }
         else if (pauseIdx === 1) { auResume(); sfx('select'); score = floorScore; resetLevel(false); toFloorCard(); }
         else { saveHi(); auResume(); sfx('select'); stopSong(); loadLevel('b1'); resetLevel(false); state = 'title'; stateT = 0; syncFloorBadges(); }
       }
@@ -596,7 +641,7 @@ function toFloorCard() { state = 'floorcard'; stateT = 0; stopSong(); syncFloorB
 function respawn() {
   if (P.safeX !== undefined) { P.x = P.safeX; P.y = P.safeY; }
   else { const cp = lamps[cpIndex]; P.x = cp.x + 16; P.y = groundYAt(P.x + 6, P.h); }
-  P.vx = 0; P.vy = 0; P.inv = 130; P.face = 1; P.belly = Math.max(P.belly, 50); wind = 0; smite = null;
+  P.vx = 0; P.vy = 0; P.inv = 130; P.face = 1; P.belly = Math.max(P.belly, 50); wind = 0; windT = 0; smite = null;
   P.fartJumped = false; P.coyote = 0; P.jumpBuf = 0; P.bounceT = 0;
   cam = Math.max(0, Math.min(P.x - 140, COLS * T - W));
   blobs = []; snots = []; sticks = []; tracts = []; waves = [];
@@ -629,6 +674,7 @@ function updateWeather() {
     for (const b of blobs) b.vx += wind * 0.02;
     if (frame % 2 === 0) parts.push({ x:cam + (wind > 0 ? -4 : W + 4), y:HUD + Math.random() * (GROUND - HUD), vx:wind * 6, vy:0.3, life:60, c:Math.random() < 0.3 ? '#6a8a3a' : '#8a98b8', g:0 });
   }
+  rainX = ((rainX + 4.5 + wind * 3) % (W + 40) + (W + 40)) % (W + 40);
 }
 function updatePlay() {
   if (hitStop > 0) { hitStop--; for (const k of ACTS) if (pressed[k]) frozenPress[k] = 1; return; }
@@ -645,7 +691,10 @@ function updatePlay() {
   }
   if (camLock) { cam += (ARENA_X - cam) * 0.1; if (Math.abs(cam - ARENA_X) < 0.5) cam = ARENA_X; }
   else { cam += ((P.x - 140 + P.face * 24) - cam) * 0.12; cam = Math.max(0, Math.min(cam, COLS * T - W)); }
-  for (const s of spawns) if (!s.done && s.x < cam + W + 24 && s.x > cam - 24) { s.done = true; enemies.push(makeEnemy(s.type, s.x, s.o)); }
+  for (const s of spawns) if (!s.done && s.x < cam + W + 24 && s.x > cam - 24) {
+    s.done = true; enemies.push(makeEnemy(s.type, s.x, s.o));
+    if (s.o && s.o.conga) for (const g of spawns) if (!g.done && g.o && g.o.conga === s.o.conga) { g.done = true; enemies.push(makeEnemy(g.type, g.x, g.o)); }
+  }
   lamps.forEach((l, i) => {
     if (!l.on && P.x > l.x) {
       l.on = true;
@@ -689,7 +738,7 @@ function updatePlayer() {
   if (p.bounceT > 0) p.bounceT--;
   moveBody(p);
   if (p.onGround && p.floorT === 7 && (held.jump || p.landVy > 2.4)) {
-    p.vy = held.jump ? -8.2 : -p.landVy * 0.6; p.onGround = false; p.bounceT = 24; p.jumpBuf = 0; sfx('boing');
+    p.vy = held.jump ? -8.2 : -p.landVy * 0.6; p.onGround = false; p.bounceT = 24; p.jumpBuf = 0; p.coyote = 0; p.fartJumped = false; sfx('boing');
     for (let i = 0; i < 6; i++) parts.push({ x:p.x + 6 + (Math.random() - 0.5) * 20, y:p.y + p.h, vx:(Math.random() - 0.5) * 1.2, vy:-0.8 - Math.random(), life:18, c:i % 2 ? '#80c8ff' : '#ffffff', g:0.1 });
   }
   if (camLock && p.x < ARENA_X + 2) { p.x = ARENA_X + 2; p.vx = Math.max(0, p.vx); }
@@ -700,7 +749,7 @@ function updatePlayer() {
   p.coyote = p.onGround ? 6 : Math.max(0, p.coyote - 1);
   p.anim += Math.abs(p.vx) * 0.09;
   if (p.cool > 0) p.cool--; if (p.pukeT > 0) p.pukeT--; if (p.emptyCd > 0) p.emptyCd--;
-  if (held.fire && p.cool <= 0) {
+  if ((held.fire || pressed.fire) && p.cool <= 0) {
     const cost = p.punch > 0 ? 3 : 5;
     if (p.belly >= cost) {
       p.belly -= cost; p.cool = p.turbo > 0 ? 6 : p.punch > 0 ? 9 : 15; p.pukeT = 12;
@@ -792,22 +841,15 @@ function updateEnemy(e) {
   if (e.gone) return;
   if (e.domino > 0 && --e.domino === 0) { e.flash = 8; killEnemy(e); return; }
   enemyLine(e);
-  if (e.mode === 'conga') {
-    if (e.flash > 0) e.flash--; if (e.stun > 0) e.stun--;
-    const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
-    e.face = dx >= 0 ? 1 : -1; e.vx = e.onGround && edgeAhead(e) ? 0 : e.face * 0.45;
-    if (e.slimed > 0) { e.slimed--; e.vx *= 0.45; }
-    e.anim += 0.05; moveBody(e);
-    if (Math.abs(dx) < 46) for (const o of enemies) if (o.conga === e.conga && o.mode === 'conga') { o.mode = 'walk'; o.cd = 40; }
-    if (e.y > H + 30) { e.gone = true; addScore(100); return; }
-    if (overlap(e, P)) hurt(e.x + e.w / 2, true);
-    return;
-  }
   if (e.flash > 0) e.flash--; if (e.slipCd > 0) e.slipCd--; if (e.cd > 0) e.cd--;
   if (e.type === 'sheet') { updateSheet(e); return; }
   if (e.slip > 0) { e.slip--; e.vx *= 0.975; }
   else if (e.stun > 0) { e.stun--; e.vx *= 0.8; }
-  else if (ENEMY_UPD[e.type]) ENEMY_UPD[e.type](e);
+  else if (e.mode === 'conga') {
+    const dx = (P.x + P.w / 2) - (e.x + e.w / 2);
+    e.face = dx >= 0 ? 1 : -1; e.vx = e.onGround && edgeAhead(e) ? 0 : e.face * 0.45;
+    if (Math.abs(dx) < 46) for (const o of enemies) if (o.conga === e.conga && o.mode === 'conga') { o.mode = 'walk'; o.cd = 40; }
+  } else if (ENEMY_UPD[e.type]) ENEMY_UPD[e.type](e);
   else patrol(e, 1.05);
   if (e.slimed > 0) { e.slimed--; e.vx *= 0.45; if (frame % 10 === 0) parts.push({ x:e.x + Math.random() * e.w, y:e.y + 6 + Math.random() * 10, vx:0, vy:0.6, life:24, c:'#9ad828', g:0.05 }); }
   moveBody(e);
@@ -819,6 +861,7 @@ function updateEnemy(e) {
       if (p.perm && !e.stun && !e.slimed) continue;
       if (Math.abs(e.y + e.h - p.y) < 2 && e.x + e.w > p.x + 2 && e.x < p.x + p.w - 2) {
         e.slip = 46; e.slipCd = 140; e.vx = (e.vx >= 0 ? 1 : -1) * 1.8; e.hp--; e.flash = 8;
+        cancelAttack(e);
         sfx('slip'); popText('SLIP!', e.x + e.w / 2, e.y - 10, '#c8ff3c'); addScore(50);
         if (e.hp <= 0) { e.slip = 0; killEnemy(e); }
         break;
@@ -947,10 +990,18 @@ function updateDazed() {
   dazed = dazed.filter(d => !d.gone);
 }
 
+function cancelAttack(e, dizzyT) {
+  if (e.mode === 'charge' || e.mode === 'bang') {
+    if (dizzyT) { e.mode = 'dizzy'; e.mt = dizzyT; }
+    else { e.mode = 'walk'; e.mt = 0; e.cd = Math.max(e.cd, Math.max(e.slip, e.stun) + 45); }
+  } else if (e.mode === 'strum' || e.mode === 'wind' || e.mode === 'toss' || e.mode === 'squat' || e.mode === 'hop') {
+    e.mode = 'walk'; e.mt = 0; e.hops = 0; e.cd = Math.max(e.cd, Math.max(e.slip, e.stun) + 45);
+  }
+}
 function hitEnemy(e, stun, dizzyT, vx, quiet) {
   e.hp--; e.flash = 8; e.stun = stun;
   if (vx !== undefined) e.vx = vx;
-  if (e.mode === 'charge' || e.mode === 'bang') { e.mode = 'dizzy'; e.mt = dizzyT; }
+  cancelAttack(e, dizzyT);
   if (e.hp <= 0) killEnemy(e); else if (!quiet) sfx('hit');
 }
 function hitShot(box, allowCloud) {
@@ -975,6 +1026,14 @@ function hitTVs(proj) {
   }
   return false;
 }
+function hitGag(proj) {
+  if (gag.done || !overlap(proj, gag)) return false;
+  proj.dead = true; gag.done = true; gag.t = 240;
+  sfx(gag.kind === 'phone' ? 'record' : gag.kind === 'dice' ? 'dice' : gag.kind === 'cat' ? 'meow' : 'backward');
+  addScore(300, gag.x + 13, gag.y - 8);
+  if (gag.kind === 'dice') { P.hearts = Math.min(3, P.hearts + 1); P.belly = 100; }
+  return true;
+}
 function updateBlobs() {
   for (const b of blobs) {
     if (b.dead) continue;
@@ -998,11 +1057,7 @@ function updateBlobs() {
     }
     if (b.dead) continue;
     if (hitTVs(b)) { burst(b.x + 4, b.y + 4, 6, ['#ffffff', '#80c8ff', '#a8e030']); continue; }
-    if (!gag.done && overlap(b, gag)) {
-      b.dead = true; gag.done = true; gag.t = 240; sfx(gag.kind === 'phone' ? 'record' : gag.kind === 'dice' ? 'dice' : gag.kind === 'cat' ? 'meow' : 'backward'); addScore(300, gag.x + 13, gag.y - 8);
-      if (gag.kind === 'dice') { P.hearts = Math.min(3, P.hearts + 1); P.belly = 100; }
-      continue;
-    }
+    if (hitGag(b)) continue;
     if (bossHittable() && overlap(b, bossBox())) {
       b.dead = true; burst(b.x + 4, b.y + 4, 9, ['#a8e030', '#58a010', '#ffffff']); damageBoss(1, b.x);
       continue;
@@ -1041,7 +1096,7 @@ function updateSnots() {
       hitEnemy(e, 6, 50);
       break;
     }
-    if (s.dead || hitTVs(s)) continue;
+    if (s.dead || hitTVs(s) || hitGag(s)) continue;
     if (bossHittable() && overlap(s, bossBox())) {
       s.dead = true; burst(s.x + 5, s.y + 2, 8, ['#9ad828', '#ffffff']); damageBoss(1, s.x);
       continue;
@@ -1380,7 +1435,7 @@ function flushGeyser(t) {
   if (t.flush <= 0) { t.launched = false; return; }
   t.flush--;
   if (frame % 2 === 0) parts.push({ x:t.x + 8 + Math.random() * 16, y:t.y, vx:(Math.random() - 0.5) * 0.8, vy:-4 - Math.random() * 3, life:30, c:Math.random() < 0.5 ? '#80c8ff' : '#ffffff', g:0.1 });
-  if (t.flush < 96 && !t.launched && overlap(P, { x:t.x - 10, y:GROUND - 48, w:52, h:48 })) { t.launched = true; P.vy = -9.2; P.bounceT = 30; P.onGround = false; sfx('boing'); }
+  if (t.flush < 96 && !t.launched && overlap(P, { x:t.x - 10, y:GROUND - 48, w:52, h:48 })) { t.launched = true; P.vy = -9.2; P.bounceT = 30; P.onGround = false; P.coyote = 0; P.jumpBuf = 0; P.fartJumped = false; sfx('boing'); }
 }
 function ampBlast(t) {
   t.cd = 420; t.fired = 60; shake = 8; sfx('feedback'); popText('FEEDBACK!', t.x + 12, t.y - 12, '#ffd850', 60);

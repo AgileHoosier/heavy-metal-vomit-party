@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "game",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8124", "--bind", "127.0.0.1", "-d", "/Users/jasoncrews/Documents/GitHub/heavy-metal-vomit-party"],
+      "port": 8124
+    },
+    {
+      "name": "develop",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8123", "--bind", "127.0.0.1", "-d", "/private/tmp/claude-501/-Users-jasoncrews--claude-spares-spare-174VP8/bff7761e-015b-4250-a566-ee20b8e732e9/scratchpad/develop"],
+      "port": 8123
+    }
+  ]
+}
