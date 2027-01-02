@@ -1681,6 +1681,38 @@ const tests = {
       assert.ok(hint(), 'non-tab blocked resume hid the prompt');
     } finally { c.resume = origResume; c.suspend = origSuspend; c.state = 'running'; document.hidden = false; peek('AU.resuming = null; AU.tabSuspended = false; AU.suspending = null; setSound(true);'); }
   },
+
+  'R70 web embed safety: editable inputs ignored, CRT persists, screen taps advance floorcard/tally, unsupported fullscreen hidden'() {
+    G.goto('b1', { seed:1, pick:[0, 0, 0] }); G.update();
+    for (const target of [{ tagName:'INPUT' }, { tagName:'TEXTAREA' }, { tagName:'DIV', isContentEditable:true }]) {
+      let pd = false;
+      events.window('keydown', { code:'Space', target, preventDefault() { pd = true; } });
+      assert.strictEqual(pd, false, `${target.tagName} keydown was prevented`);
+      assert.strictEqual(G.kbd.jump, 0, `${target.tagName} keydown set kbd.jump`);
+    }
+    const saved = {};
+    const origSet = localStorage.setItem;
+    localStorage.setItem = (k, v) => { saved[k] = v; };
+    try {
+      const startOn = peek('crtOn');
+      events.el('crt', 'click');
+      assert.strictEqual(saved.hmvp_crt, startOn ? '0' : '1', 'CRT click did not persist to localStorage');
+      events.el('crt', 'click');
+      assert.strictEqual(saved.hmvp_crt, startOn ? '1' : '0', 'second CRT click did not restore localStorage');
+    } finally { localStorage.setItem = origSet; }
+    // screen tap advances floorcard and tally
+    peek('state = "floorcard"; stateT = 35;');
+    events.el('screen', 'pointerdown', { pointerId:1, button:0 });
+    events.window('pointerup', { pointerId:1, button:0 });
+    G.update();
+    assert.strictEqual(G.state, 'play', 'screen tap did not advance floorcard');
+    peek('state = "tally"; stateT = 130; tally = clearBonus = 2000;');
+    events.el('screen', 'pointerdown', { pointerId:2, button:0 });
+    events.window('pointerup', { pointerId:2, button:0 });
+    G.update();
+    assert.strictEqual(G.state, 'floorcard', 'screen tap did not advance tally');
+    assert.strictEqual(els.fs.hidden, true, '#fs should hide when Fullscreen API is unavailable');
+  },
 };
 
 const only = process.argv.slice(2);

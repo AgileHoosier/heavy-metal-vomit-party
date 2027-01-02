@@ -1,3 +1,5 @@
 node_modules/
 test/shots/
 .DS_Store
+.claude/
+.arena/

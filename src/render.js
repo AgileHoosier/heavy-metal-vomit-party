@@ -1542,7 +1542,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 function boot() {
-  setSound(AU.on); resetLevel(false); syncFloorBadges(); requestAnimationFrame(loop);
+  setSound(AU.on); setCrt(crtOn); resetLevel(false); syncFloorBadges(); requestAnimationFrame(loop);
 }
 boot();
 window.__HMVP = { tile:tileT, get demo() { return !!demo; }, startDemo, get tvs() { return tvs; }, get camLock() { return camLock; }, get doorOpen() { return doorOpen; }, get discs() { return discs; }, get frisbees() { return frisbees; }, get notes() { return notes; }, get clouds() { return clouds; }, get recordsFound() { return recordsFound; }, get cpIndex() { return cpIndex; }, get pauseIdx() { return pauseIdx; }, get tcacheSize() { return tcache.size; }, update, render, kbd, goto(id, o = {}) { forcedPick = o.pick || null; if (o.seed !== undefined) { const f = forcedSeed; forcedSeed = o.seed; newSeed(); forcedSeed = f; } else newSeed(); loadLevel(id); forcedPick = null; startRun(); state = 'play'; stateT = 0; syncFloorBadges(); playSong(L.song); }, makeDemo, setDemo(on) { demo = on ? makeDemo() : null; }, damageBoss, get toys() { return toys; }, get blobs() { return blobs; }, get puddles() { return puddles; }, get hitStop() { return hitStop; }, get L() { return L; }, get pickups() { return pickups; }, get gag() { return gag; }, get state() { return state; }, set state(v) { state = v; }, get P() { return P; }, get boss() { return boss; }, get enemies() { return enemies; }, get dazed() { return dazed; }, get score() { return score; }, get cam() { return cam; }, set cam(v) { cam = v; } };

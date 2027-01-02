@@ -85,11 +85,12 @@ const KEYMAP = { ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right'
 const keysDown = new Set();
 const syncKbd = a => { kbd[a] = 0; for (const c of keysDown) if (KEYMAP[c] === a) { kbd[a] = 1; break; } };
 const btnKey = e => e.target && e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter');
+const editKey = e => e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
 const modKey = e => e.ctrlKey || e.metaKey || e.altKey;
 const releaseKeys = () => { keysDown.clear(); for (const a of ACTS) kbd[a] = tapLatch[a] = 0; };
 addEventListener('keydown', e => {
   if (e.metaKey) { releaseKeys(); return; }
-  if (modKey(e) || btnKey(e)) return;
+  if (modKey(e) || btnKey(e) || editKey(e)) return;
   if (e.code === 'KeyM') { if (e.repeat) return; const u = auBlocked(); auInit(); setSound(u ? true : !AU.on); return; }
   const a = KEYMAP[e.code]; if (a) { e.preventDefault(); if (e.repeat && !keysDown.has(e.code)) return; keysDown.add(e.code); kbd[a] = 1; if (!e.repeat) tapLatch[a] = 1; auInit(); }
   else if (auBlocked()) auInit();
@@ -97,7 +98,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => {
   if (e.code === 'MetaLeft' || e.code === 'MetaRight') { releaseKeys(); return; }
   const a = KEYMAP[e.code];
-  if (a) { const was = keysDown.delete(e.code); syncKbd(a); if (was && !modKey(e) && !btnKey(e)) e.preventDefault(); }
+  if (a) { const was = keysDown.delete(e.code); syncKbd(a); if (was && !modKey(e) && !btnKey(e) && !editKey(e)) e.preventDefault(); }
 });
 function pollInput() {
   const gp = {};
@@ -161,7 +162,7 @@ screenEl.addEventListener('pointerdown', e => {
   if (!isPrimaryBtn(e)) return;
   screenEl.focus(); auInit();
   clearScreenTouch(e);
-  const a = demo || state === 'title' ? 'start' : state === 'scene' ? 'jump' : null;
+  const a = demo || state === 'title' || state === 'floorcard' || state === 'tally' ? 'start' : state === 'scene' ? 'jump' : null;
   if (a) { screenTouches.set(ptrId(e), a); touch[a] = 1; tapLatch[a] = 1; }
 });
 addEventListener('pointermove', e => { if (screenTouches.size && e && e.buttons != null && !(e.buttons & 1)) clearScreenTouch(e); });
@@ -177,8 +178,18 @@ function syncFloorBadges() {
     const idx = FLOOR_ORDER.indexOf(el.dataset.floor);
     el.classList.toggle('cur', idx === curIdx);
     el.classList.toggle('on', isTitle ? idx !== curIdx : idx < curIdx);
+    el.classList.toggle('pick', isTitle);
+    el.tabIndex = isTitle ? 0 : -1;
+    el.setAttribute('aria-current', idx === curIdx ? 'true' : 'false');
   });
 }
+floorBadges.forEach(el => el.addEventListener('click', () => {
+  auInit();
+  if (state === 'title' && LEVELS[el.dataset.floor]) {
+    startFloor = el.dataset.floor; stateT = 0; syncFloorBadges(); sfx('select');
+  }
+  screenEl.focus();
+}));
 const sndBtn = document.getElementById('snd');
 let lastSndState = '';
 function syncSoundUI() {
@@ -196,18 +207,26 @@ function setSound(on) {
   try { localStorage.setItem('hmvp_sound', on ? '1' : '0'); } catch (e) {}
 }
 const crtBtn = document.getElementById('crt');
-crtBtn.addEventListener('click', () => {
-  auInit();
-  const on = !screenEl.classList.contains('crt'); screenEl.classList.toggle('crt', on);
+let crtOn = true;
+function setCrt(on) {
+  crtOn = on; screenEl.classList.toggle('crt', on);
   crtBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); crtBtn.textContent = on ? 'CRT ON' : 'CRT OFF';
-  screenEl.focus();
-});
-document.getElementById('fs').addEventListener('click', () => {
+  try { localStorage.setItem('hmvp_crt', on ? '1' : '0'); } catch (e) {}
+}
+crtBtn.addEventListener('click', () => { auInit(); setCrt(!crtOn); screenEl.focus(); });
+const fsBtn = document.getElementById('fs');
+const reqFs = () => screenEl.requestFullscreen || screenEl.webkitRequestFullscreen;
+const exitFs = () => document.exitFullscreen || document.webkitExitFullscreen;
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const syncFsUI = () => { if (fsBtn) fsBtn.textContent = fsEl() ? 'EXIT FULLSCREEN' : 'FULLSCREEN'; };
+if (fsBtn && (document.fullscreenEnabled === false || document.webkitFullscreenEnabled === false || !reqFs())) fsBtn.hidden = true;
+document.addEventListener('fullscreenchange', syncFsUI);
+document.addEventListener('webkitfullscreenchange', syncFsUI);
+fsBtn.addEventListener('click', () => {
   auInit();
   try {
-    const p = document.fullscreenElement
-      ? (document.exitFullscreen ? document.exitFullscreen() : null)
-      : (screenEl.requestFullscreen ? screenEl.requestFullscreen() : null);
+    const fn = fsEl() ? exitFs() : reqFs();
+    const p = fn ? fn.call(fsEl() ? document : screenEl) : null;
     if (p && p.catch) p.catch(() => {});
   } catch (e) {}
   screenEl.focus();
@@ -482,6 +501,7 @@ let state = 'title', stateT = 0, frame = 0, hiscore = 0;
 try {
   hiscore = Math.max(0, +localStorage.getItem('hmvp_hi') || 0);
   if (localStorage.getItem('hmvp_sound') === '0') AU.on = false;
+  if (localStorage.getItem('hmvp_crt') === '0') crtOn = false;
 } catch (e) {}
 let score = 0, shake = 0, cam = 0, camLock = false, doorOpen = false, cpIndex = 0;
 let lastBossStop = -99, recordsFound = 0, cpRecord = false, cpScore = 0, cpTvsOff = [], cpGag = false, pauseIdx = 0, thunderT = 0;
