@@ -10,7 +10,8 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1
 const _rgb = {};
 function rgbOf(h) {
   if (_rgb[h]) return _rgb[h];
-  const n = parseInt(h.slice(1), 16);
+  const s = h.slice(1);
+  const n = parseInt(s.length === 3 ? s[0] + s[0] + s[1] + s[1] + s[2] + s[2] : s, 16);
   return (_rgb[h] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]);
 }
 function paint(w, h, fn, outline = OUT) {

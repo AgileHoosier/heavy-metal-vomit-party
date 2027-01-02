@@ -1,15 +1,67 @@
-const AU = { ctx:null, on:true, paused:false, song:null, step:0, next:0, pending:null, onEnd:null };
-function auHold() { AU.paused = true; }
-function auSuspend() { AU.paused = true; if (AU.ctx && AU.ctx.state === 'running') AU.ctx.suspend().catch(() => {}); }
-function auResume(keepHold) { if (!keepHold) AU.paused = false; if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume().catch(() => {}); }
+const AU = { ctx:null, on:true, paused:false, suspending:null, resuming:null, resumeT:0, tabSuspended:false, song:null, step:0, next:0, pending:null, onEnd:null, voices:[], bus:null };
+function setMusicGain(v) {
+  if (!AU.mGain || !AU.ctx) return;
+  const t = AU.ctx.currentTime;
+  AU.mGain.gain.cancelScheduledValues(t);
+  AU.mGain.gain.setTargetAtTime(v, t, 0.01);
+}
+function mkMusicBus() {
+  const c = AU.ctx;
+  const mk = dest => { const g = c.createGain(); g.gain.value = 1; g.connect(dest); return g; };
+  AU.bus = { m:mk(AU.mGain), g:mk(AU.gtrIn), e:mk(AU.echo) };
+}
+function trackVoice(s, end) { AU.voices.push({ s, end }); }
+function auCut() {
+  if (!AU.ctx || !AU.voices.length) return;
+  const t = AU.ctx.currentTime, old = AU.bus;
+  if (old) {
+    for (const g of [old.m, old.g, old.e]) {
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + 0.02);
+    }
+  }
+  for (const v of AU.voices) if (v.end > t) try { v.s.stop(t + 0.025); } catch (e) {}
+  AU.voices.length = 0;
+  mkMusicBus();
+}
+function auHold() { AU.paused = true; setMusicGain(0); }
+function auSuspend() {
+  auHold();
+  if (AU.resuming) { AU.resuming = null; AU.resumeT = 0; AU.tabSuspended = true; }
+  if (AU.ctx && AU.ctx.state === 'running') {
+    AU.tabSuspended = true;
+    const p = AU.ctx.suspend();
+    if (p && p.then) {
+      AU.suspending = p;
+      p.then(() => { if (AU.suspending === p) AU.suspending = null; }, () => { if (AU.suspending === p) AU.suspending = null; });
+    } else if (p && p.catch) p.catch(() => {});
+  }
+}
+const auBlocked = () => !!(AU.on && AU.ctx && AU.ctx.state !== 'running' && AU.ctx.state !== 'closed' && !AU.resuming && !document.hidden);
+function auResume(keepHold) {
+  if (!keepHold) { AU.paused = false; setMusicGain(0.55); }
+  if (AU.ctx && AU.ctx.state !== 'closed' && (AU.ctx.state !== 'running' || AU.suspending)) {
+    AU.suspending = null;
+    const fromTab = AU.tabSuspended; AU.tabSuspended = false;
+    const p = AU.ctx.resume();
+    if (p && p.then) {
+      if (fromTab) { AU.resuming = p; AU.resumeT = 30; }
+      const done = () => { if (AU.resuming === p) { AU.resuming = null; AU.resumeT = 0; } syncSoundUI(); };
+      p.then(done, done);
+    }
+  } else AU.tabSuspended = false;
+  syncSoundUI();
+}
 function auInit() {
   if (AU.ctx) { auResume(true); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   let c; try { c = new AC(); } catch (e) { return; }
   AU.ctx = c;
+  if (c.addEventListener) c.addEventListener('statechange', syncSoundUI);
   AU.master = c.createGain(); AU.master.gain.value = AU.on ? 0.5 : 0; AU.master.connect(c.destination);
-  AU.mGain = c.createGain(); AU.mGain.gain.value = 0.55; AU.mGain.connect(AU.master);
+  AU.mGain = c.createGain(); AU.mGain.gain.value = AU.paused ? 0 : 0.55; AU.mGain.connect(AU.master);
   AU.sGain = c.createGain(); AU.sGain.gain.value = 0.8; AU.sGain.connect(AU.master);
   const sh = c.createWaveShaper(), k = 55, n = 2048, curve = new Float32Array(n);
   for (let i = 0; i < n; i++) { const x = i * 2 / n - 1; curve[i] = (1 + k) * x / (1 + k * Math.abs(x)); }
@@ -23,11 +75,14 @@ function auInit() {
   const wet = c.createGain(); wet.gain.value = 0.35;
   dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(AU.mGain);
   AU.echo = dl;
+  AU.voices = [];
+  mkMusicBus();
   const len = c.sampleRate, b = c.createBuffer(1, len, c.sampleRate), ch = b.getChannelData(0);
   for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
   AU.noise = b;
   setInterval(sched, 25);
   if (AU.pending) { const p = AU.pending; AU.pending = null; playSong(p.name); }
+  syncSoundUI();
 }
 function env(g, t, dur, vol, a = 0.004, rel = 0.05) {
   g.gain.setValueAtTime(0.0001, t);
@@ -49,50 +104,51 @@ function noiseHit(dest, t, dur, vol, type, f0, f1, q) {
   if (f1) fl.frequency.exponentialRampToValueAtTime(f1, t + dur);
   const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
   s.connect(fl); fl.connect(g); g.connect(dest); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
+  return s;
 }
 const INST = {
   gtr(f, t, dur, vol, open) {
-    const c = AU.ctx, d = open ? dur : Math.min(dur, 0.11);
+    const c = AU.ctx, d = open ? dur : Math.min(dur, 0.11), end = t + d + 0.05;
     const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = open ? 2600 : 760;
     const g = c.createGain(); env(g, t, d, vol, 0.003, open ? 0.08 : 0.03);
-    fl.connect(g); g.connect(AU.gtrIn);
+    fl.connect(g); g.connect(AU.bus.g);
     for (const m of [1, 1.4983, 2]) for (const dt of [-8, 8]) {
       const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * m; o.detune.value = dt;
-      o.connect(fl); o.start(t); o.stop(t + d + 0.05);
+      o.connect(fl); o.start(t); o.stop(end); trackVoice(o, end);
     }
   },
   bass(f, t, dur, vol) {
-    const c = AU.ctx, fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 480;
+    const c = AU.ctx, end = t + dur + 0.05, fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 480;
     const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
     const g = c.createGain(); env(g, t, dur, vol);
-    o.connect(fl); fl.connect(g); g.connect(AU.mGain); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(fl); fl.connect(g); g.connect(AU.bus.m); o.start(t); o.stop(end); trackVoice(o, end);
   },
   lead(f, t, dur, vol) {
-    const c = AU.ctx, o = c.createOscillator(); o.type = 'square'; o.frequency.value = f;
+    const c = AU.ctx, end = t + dur + 0.05, o = c.createOscillator(); o.type = 'square'; o.frequency.value = f;
     const lfo = c.createOscillator(), ld = c.createGain(); lfo.frequency.value = 5.6; ld.gain.value = 14;
     lfo.connect(ld); ld.connect(o.detune);
     const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 2400;
     const g = c.createGain(); env(g, t, dur, vol, 0.01, 0.06);
-    o.connect(fl); fl.connect(g); g.connect(AU.mGain); g.connect(AU.echo);
-    o.start(t); o.stop(t + dur + 0.05); lfo.start(t); lfo.stop(t + dur + 0.05);
+    o.connect(fl); fl.connect(g); g.connect(AU.bus.m); g.connect(AU.bus.e);
+    o.start(t); o.stop(end); lfo.start(t); lfo.stop(end); trackVoice(o, end); trackVoice(lfo, end);
   },
   organ(f, t, dur, vol) {
-    const c = AU.ctx, g = c.createGain(); env(g, t, dur, vol, 0.02, 0.08);
+    const c = AU.ctx, end = t + dur + 0.1, g = c.createGain(); env(g, t, dur, vol, 0.02, 0.08);
     const trem = c.createOscillator(), td = c.createGain(); trem.frequency.value = 6.5; td.gain.value = vol * 0.25;
     trem.connect(td); td.connect(g.gain);
-    g.connect(AU.mGain); g.connect(AU.echo);
+    g.connect(AU.bus.m); g.connect(AU.bus.e);
     [[1, 1], [2, 0.55], [3, 0.3], [4, 0.2], [0.5, 0.4]].forEach(([m, a]) => {
       const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f * m;
-      const og = c.createGain(); og.gain.value = a; o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + 0.1);
+      const og = c.createGain(); og.gain.value = a; o.connect(og); og.connect(g); o.start(t); o.stop(end); trackVoice(o, end);
     });
-    trem.start(t); trem.stop(t + dur + 0.1);
+    trem.start(t); trem.stop(end); trackVoice(trem, end);
   },
   drum(dname, t) {
-    const m = AU.mGain;
-    if (dname === 'K') { osc('sine', 160, t, 0.16, m, 0.9, 42); noiseHit(m, t, 0.02, 0.3, 'highpass', 3000); }
-    else if (dname === 'S') { noiseHit(m, t, 0.16, 0.42, 'bandpass', 1900, null, 0.8); osc('triangle', 210, t, 0.08, m, 0.25, 140); }
-    else if (dname === 'h') noiseHit(m, t, 0.035, 0.12, 'highpass', 8000);
-    else if (dname === 'C') noiseHit(m, t, 0.9, 0.22, 'highpass', 5200);
+    const m = AU.bus.m;
+    if (dname === 'K') { trackVoice(osc('sine', 160, t, 0.16, m, 0.9, 42), t + 0.21); trackVoice(noiseHit(m, t, 0.02, 0.3, 'highpass', 3000), t + 0.07); }
+    else if (dname === 'S') { trackVoice(noiseHit(m, t, 0.16, 0.42, 'bandpass', 1900, null, 0.8), t + 0.21); trackVoice(osc('triangle', 210, t, 0.08, m, 0.25, 140), t + 0.13); }
+    else if (dname === 'h') trackVoice(noiseHit(m, t, 0.035, 0.12, 'highpass', 8000), t + 0.085);
+    else if (dname === 'C') trackVoice(noiseHit(m, t, 0.9, 0.22, 'highpass', 5200), t + 0.95);
   },
 };
 const NOTE = { C:0, 'C#':1, D:2, 'D#':3, E:4, F:5, 'F#':6, G:7, 'G#':8, A:9, 'A#':10, B:11 };
@@ -251,9 +307,10 @@ for (const k in SONGS) { const s = SONGS[k]; s.len = Math.max(...Object.values(s
 
 function sched() {
   if (!AU.ctx || AU.ctx.state !== 'running' || !AU.song || AU.paused) return;
-  const s = AU.song, sd = 60 / s.bpm / 4;
-  if (AU.next < AU.ctx.currentTime - 0.2) AU.next = AU.ctx.currentTime + 0.02;
-  while (AU.song === s && AU.next < AU.ctx.currentTime + 0.12) {
+  const s = AU.song, sd = 60 / s.bpm / 4, now = AU.ctx.currentTime;
+  if (AU.voices.length > 32) AU.voices = AU.voices.filter(v => v.end > now);
+  if (AU.next < now) AU.next = now + 0.02;
+  while (AU.song === s && AU.next < now + 0.12) {
     const i = AU.step, t = AU.next;
     for (const k in s.ch) {
       const c = s.ch[k], ev = c.steps[i % c.steps.length];
@@ -269,11 +326,12 @@ function sched() {
   }
 }
 function playSong(name, onEnd) {
-  if (!AU.ctx || (onEnd && AU.ctx.state !== 'running')) { AU.song = null; AU.onEnd = null; if (onEnd) setTimeout(onEnd, 1800); else AU.pending = { name }; return; }
+  if (!AU.ctx || (onEnd && AU.ctx.state !== 'running')) { AU.song = null; AU.onEnd = null; auCut(); if (onEnd) setTimeout(onEnd, 1800); else AU.pending = { name }; return; }
   if (AU.song === SONGS[name] && SONGS[name].loop) return;
+  auCut();
   AU.song = SONGS[name]; AU.step = 0; AU.next = AU.ctx.currentTime + 0.05; AU.onEnd = onEnd || null;
 }
-function stopSong() { AU.song = null; AU.pending = null; AU.onEnd = null; }
+function stopSong() { AU.song = null; AU.pending = null; AU.onEnd = null; auCut(); }
 const SFX = {
   jump()   { const t = AU.ctx.currentTime; osc('square', 240, t, 0.12, AU.sGain, 0.06, 560); },
   puke()   { const t = AU.ctx.currentTime; osc('sawtooth', 190, t, 0.22, AU.sGain, 0.07, 60); noiseHit(AU.sGain, t, 0.24, 0.3, 'bandpass', 1300, 260, 1.5); },

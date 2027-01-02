@@ -27,7 +27,7 @@ Crosses and holy water don't work on them. Only one thing does. Fight five floor
 
 Download or clone the repo and open **`index.html`** in any modern browser. There's nothing to install and no server to run. If GitHub Pages is turned on for this repo, you can also play it straight from the Pages URL.
 
-Click the game screen once so the sound can start, then press **Enter**.
+Click the game screen (or press **Enter**) to start.
 
 | Button | Keyboard | Gamepad | Action |
 | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ Click the game screen once so the sound can start, then press **Enter**.
 
 On phones and tablets, an on-screen controller appears below the game. Buttons under the screen toggle the sound, the CRT filter and fullscreen.
 
-**Picking a floor:** on the title screen, press `←` or `→` to choose the starting floor, or open `index.html#1f`, `#2f`, `#3f` or `#roof`.
+**Picking a floor:** on the title screen, press `←` or `→` (or click a floor badge above the screen) to choose the starting floor, or open `index.html#1f`, `#2f`, `#3f` or `#roof`.
 
 **Demo mode:** leave the title screen alone for 20 seconds, or open `index.html#demo`, and the game plays itself from the intro to the ending. Press any button to return to the title screen. Demo runs never count toward the high score.
 
